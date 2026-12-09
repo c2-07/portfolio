@@ -208,3 +208,557 @@ html.light .accent-wash::after {
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* Staggered scroll-reveal utility (progressive enhancement: visible by default if JS hasn't armed it) */
+html.reveal-ready [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.988);
+  filter: blur(5px);
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform, filter;
+}
+
+html.reveal-ready [data-reveal="visible"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0);
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.reveal-ready [data-reveal] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+}
+
+/* Live 3-bar monochrome Spotify equalizer */
+@keyframes eq-bar-1 {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes eq-bar-2 {
+  0%, 100% { transform: scaleY(0.85); }
+  45% { transform: scaleY(0.28); }
+  80% { transform: scaleY(1); }
+}
+
+@keyframes eq-bar-3 {
+  0%, 100% { transform: scaleY(0.45); }
+  35% { transform: scaleY(0.95); }
+  70% { transform: scaleY(0.3); }
+}
+
+.eq-bars .eq-bar {
+  transform-origin: bottom;
+  transform: scaleY(0.35);
+  transition: transform 0.25s var(--ease-out);
+}
+
+.eq-bars[data-playing="true"] .eq-bar:nth-child(1) {
+  animation: eq-bar-1 0.9s ease-in-out infinite;
+}
+
+.eq-bars[data-playing="true"] .eq-bar:nth-child(2) {
+  animation: eq-bar-2 0.72s ease-in-out infinite;
+}
+
+.eq-bars[data-playing="true"] .eq-bar:nth-child(3) {
+  animation: eq-bar-3 0.84s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq-bars[data-playing="true"] .eq-bar {
+    animation: none;
+    transform: scaleY(0.75);
+  }
+}
+
+/* Cursor-following spotlight border for project cards */
+.spotlight-card {
+  --sx: -999px;
+  --sy: -999px;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    220px circle at var(--sx) var(--sy),
+    color-mix(in oklab, var(--accent, var(--foreground)) 55%, var(--foreground) 25%),
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease-out);
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+/* Cascading one-by-one diff rectangle scroll animation */
+.diff-block {
+  opacity: 0.12;
+  transform: scale(0.65);
+  transition:
+    opacity 0.28s var(--ease-out),
+    transform 0.28s var(--ease-out);
+  transition-delay: calc(var(--bi, 0) * 65ms);
+}
+
+li[data-diff-visible="true"] .diff-block {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diff-block {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Crafted multi-part hover choreography for Hero stat icons */
+.stat-item .stat-num {
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s ease;
+}
+
+.stat-item:hover .stat-num {
+  transform: translateY(-1px);
+}
+
+.stat-item .stat-underline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--tone), transparent 85%);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease;
+}
+
+.stat-item:hover .stat-underline {
+  transform: scaleX(1);
+  opacity: 0.85;
+}
+
+/* 1. Contributions — Live ECG oscilloscope sweep + leading scanner dot */
+@keyframes ecg-trace-sweep {
+  0% {
+    stroke-dashoffset: 18;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -48;
+    opacity: 0;
+  }
+}
+
+@keyframes ecg-dot-travel {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  10% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+.stat-icon-pulse .ecg-base {
+  transition: opacity 0.25s ease;
+}
+
+.stat-icon-pulse .ecg-sweep {
+  stroke-dasharray: 18 48;
+  stroke-dashoffset: 18;
+  opacity: 0;
+}
+
+.stat-icon-pulse .ecg-dot {
+  offset-path: path("M2 12h4l3-9 6 18 3-9h4");
+  offset-distance: 0%;
+  opacity: 0;
+  filter: drop-shadow(0 0 4px var(--tone));
+}
+
+.stat-item:hover .stat-icon-pulse .ecg-base {
+  opacity: 0.24;
+}
+
+.stat-item:hover .stat-icon-pulse .ecg-sweep {
+  filter: drop-shadow(0 0 5px color-mix(in oklab, var(--tone) 80%, transparent));
+  animation: ecg-trace-sweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.stat-item:hover .stat-icon-pulse .ecg-dot {
+  animation: ecg-dot-travel 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* 2. PRs merged — Commit packet travels branch curve & triggers merge ripple */
+@keyframes merge-packet-travel {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  56% {
+    offset-distance: 100%;
+    opacity: 1;
+    transform: scale(1);
+  }
+  65%, 100% {
+    offset-distance: 100%;
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@keyframes merge-branch-charge {
+  0% {
+    stroke-dashoffset: 16;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  58% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  82%, 100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes merge-target-pop {
+  0%, 52%, 100% {
+    transform: scale(1);
+  }
+  62% {
+    transform: scale(1.28);
+  }
+  78% {
+    transform: scale(0.95);
+  }
+}
+
+@keyframes merge-ripple-out {
+  0%, 54% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  60% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+.stat-icon-merge .merge-branch-base,
+.stat-icon-merge .merge-trunk {
+  transition: opacity 0.25s ease;
+}
+
+.stat-icon-merge .merge-branch-flow {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  opacity: 0;
+}
+
+.stat-icon-merge .merge-packet {
+  offset-path: path("M6 6 L6 9 A9 9 0 0 0 15 18 L18 18");
+  offset-distance: 0%;
+  opacity: 0;
+  filter: drop-shadow(0 0 4px var(--tone));
+}
+
+.stat-icon-merge .merge-target,
+.stat-icon-merge .merge-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.stat-icon-merge .merge-ripple {
+  opacity: 0;
+  stroke-width: 1.5;
+}
+
+.stat-item:hover .stat-icon-merge .merge-branch-base {
+  opacity: 0.28;
+}
+
+.stat-item:hover .stat-icon-merge .merge-branch-flow {
+  filter: drop-shadow(0 0 4px color-mix(in oklab, var(--tone) 80%, transparent));
+  animation: merge-branch-charge 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.stat-item:hover .stat-icon-merge .merge-packet {
+  animation: merge-packet-travel 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.stat-item:hover .stat-icon-merge .merge-target {
+  animation: merge-target-pop 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.stat-item:hover .stat-icon-merge .merge-ripple {
+  animation: merge-ripple-out 1.45s ease-out infinite;
+}
+
+/* 3. Active days — Layered living flame core + rising ember sparks */
+@keyframes flame-outer-sway {
+  0%, 100% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  25% {
+    transform: scale(1.04, 1.09) skewX(-3.5deg);
+  }
+  55% {
+    transform: scale(0.97, 1.04) skewX(3deg);
+  }
+  80% {
+    transform: scale(1.03, 1.07) skewX(-2deg);
+  }
+}
+
+@keyframes flame-core-dance {
+  0%, 100% {
+    transform: scale(0.92, 0.94) skewX(2deg);
+    opacity: 0.82;
+  }
+  35% {
+    transform: scale(1.08, 1.14) skewX(-4deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.96, 1.06) skewX(3deg);
+    opacity: 0.9;
+  }
+}
+
+@keyframes ember-rise-1 {
+  0% {
+    transform: translate(0, 2px) scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-1px, -1px) scale(1);
+  }
+  100% {
+    transform: translate(-3.5px, -9px) scale(0.2);
+    opacity: 0;
+  }
+}
+
+@keyframes ember-rise-2 {
+  0% {
+    transform: translate(0, 2px) scale(0.4);
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.95;
+    transform: translate(1.2px, -1.5px) scale(1);
+  }
+  100% {
+    transform: translate(3.5px, -8.5px) scale(0.2);
+    opacity: 0;
+  }
+}
+
+@keyframes ember-rise-3 {
+  0% {
+    transform: translate(0, 1.5px) scale(0.4);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+    transform: translate(-0.5px, -2px) scale(0.95);
+  }
+  100% {
+    transform: translate(1px, -10px) scale(0.15);
+    opacity: 0;
+  }
+}
+
+.stat-icon-flame .flame-outer {
+  transform-origin: 12px 21px;
+  transition: filter 0.25s ease;
+}
+
+.stat-icon-flame .flame-core {
+  transform-origin: 12px 19px;
+  opacity: 0.25;
+  transition: opacity 0.25s ease;
+}
+
+.stat-icon-flame .flame-ember {
+  opacity: 0;
+}
+
+.stat-item:hover .stat-icon-flame {
+  filter: drop-shadow(0 0 7px color-mix(in oklab, var(--tone) 65%, transparent));
+}
+
+.stat-item:hover .stat-icon-flame .flame-outer {
+  animation: flame-outer-sway 1.05s ease-in-out infinite;
+}
+
+.stat-item:hover .stat-icon-flame .flame-core {
+  opacity: 0.95;
+  animation: flame-core-dance 0.68s ease-in-out infinite;
+}
+
+.stat-item:hover .stat-icon-flame .flame-ember-1 {
+  animation: ember-rise-1 1.15s ease-out infinite;
+}
+
+.stat-item:hover .stat-icon-flame .flame-ember-2 {
+  animation: ember-rise-2 1.25s ease-out 0.35s infinite;
+}
+
+.stat-item:hover .stat-icon-flame .flame-ember-3 {
+  animation: ember-rise-3 1.05s ease-out 0.68s infinite;
+}
+
+/* 4. Public repositories — Repo tilt, live code-line draw & spring bookmark drop */
+@keyframes repo-book-tilt {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  45% {
+    transform: translateY(-1.8px) rotate(-5deg);
+  }
+  100% {
+    transform: translateY(-1px) rotate(-2.5deg);
+  }
+}
+
+@keyframes repo-bookmark-drop {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(2.6px) scaleY(1.08);
+  }
+  75% {
+    transform: translateY(1.2px) scaleY(0.98);
+  }
+  100% {
+    transform: translateY(1.7px) scaleY(1);
+  }
+}
+
+@keyframes repo-line-type {
+  0% {
+    stroke-dashoffset: 8;
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.95;
+  }
+}
+
+.stat-icon-repo {
+  transition: filter 0.25s ease;
+}
+
+.stat-icon-repo .repo-book {
+  transform-origin: 4px 12px;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stat-icon-repo .repo-bookmark {
+  transform-origin: 7px 12px;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stat-icon-repo .repo-line {
+  stroke-dasharray: 8;
+  stroke-dashoffset: 8;
+  opacity: 0;
+}
+
+.stat-item:hover .stat-icon-repo {
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--tone) 60%, transparent));
+}
+
+.stat-item:hover .stat-icon-repo .repo-book {
+  animation: repo-book-tilt 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.stat-item:hover .stat-icon-repo .repo-bookmark {
+  animation: repo-bookmark-drop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.stat-item:hover .stat-icon-repo .repo-line-1 {
+  animation: repo-line-type 0.35s var(--ease-out) 0.08s forwards;
+}
+
+.stat-item:hover .stat-icon-repo .repo-line-2 {
+  animation: repo-line-type 0.35s var(--ease-out) 0.22s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-item .stat-num,
+  .stat-item .stat-underline,
+  .stat-item:hover .stat-icon-pulse *,
+  .stat-item:hover .stat-icon-merge *,
+  .stat-item:hover .stat-icon-flame *,
+  .stat-item:hover .stat-icon-repo * {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
