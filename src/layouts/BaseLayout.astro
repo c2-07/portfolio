@@ -64,17 +64,18 @@ const {
                 breadcrumb.length > 0 ? (
                   <a
                     href="/"
-                    class="truncate text-subtle transition-colors duration-150 hover:text-foreground"
+                    class="truncate font-mono text-subtle transition-colors duration-150 hover:text-foreground"
                   >
-                    {username}
+                    C2-07
                   </a>
                 ) : (
-                  <span
+                  <a
+                    href="/"
                     aria-current="page"
-                    class="truncate font-medium text-foreground"
+                    class="truncate font-mono font-medium text-foreground transition-opacity duration-150 hover:opacity-80"
                   >
-                    {username}
-                  </span>
+                    C2-07
+                  </a>
                 )
               }
             </li>
@@ -152,6 +153,20 @@ const {
     <slot />
 
     <SpeedInsights />
+
+    <script>
+      import Lenis from "lenis";
+
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        new Lenis({
+          autoRaf: true,
+          lerp: 0.11,
+          wheelMultiplier: 0.88,
+          smoothWheel: true,
+          anchors: true,
+        });
+      }
+    </script>
 
     <script is:inline>
       (function () {
