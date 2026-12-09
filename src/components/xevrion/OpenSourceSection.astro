@@ -19,9 +19,23 @@ function formatDiffCount(n: number): string {
 
 function formatShortDate(iso: string): string {
   const d = new Date(iso);
-  const mon = d.toLocaleDateString("en-US", { month: "short" });
-  const yr = String(d.getFullYear()).slice(-2);
-  return `${mon} '${yr}`;
+  const nowYear = new Date().getFullYear();
+  const mon = d.toLocaleDateString("en-US", {
+    month: "short",
+    timeZone: "Asia/Kolkata",
+  });
+  const day = d.toLocaleDateString("en-US", {
+    day: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+  const yr = d.toLocaleDateString("en-US", {
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+  if (Number(yr) === nowYear) {
+    return `${mon} ${day}`;
+  }
+  return `${mon} '${yr.slice(-2)}`;
 }
 
 function getDiffBlocks(
@@ -229,9 +243,23 @@ const hasMoreActivity =
 
     function formatShortDate(iso) {
       const d = new Date(iso);
-      const mon = d.toLocaleDateString("en-US", { month: "short" });
-      const yr = String(d.getFullYear()).slice(-2);
-      return `${mon} '${yr}`;
+      const nowYear = new Date().getFullYear();
+      const mon = d.toLocaleDateString("en-US", {
+        month: "short",
+        timeZone: "Asia/Kolkata",
+      });
+      const day = d.toLocaleDateString("en-US", {
+        day: "numeric",
+        timeZone: "Asia/Kolkata",
+      });
+      const yr = d.toLocaleDateString("en-US", {
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+      });
+      if (Number(yr) === nowYear) {
+        return `${mon} ${day}`;
+      }
+      return `${mon} '${yr.slice(-2)}`;
     }
 
     function formatDiff(n) {
