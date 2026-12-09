@@ -1,19 +1,68 @@
 ---
+export const prerender = false;
+
+import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
-import Hero from "../components/home/Hero.astro";
-import PinnedProjects from "../components/home/PinnedProjects.astro";
-import Connections from "../components/home/Connections.astro";
-import CurrentlyWorkingOn from "../components/ui/CurrentlyWorkingOn.astro";
+import HeroSection from "../components/xevrion/HeroSection.astro";
+import WorkSection from "../components/xevrion/WorkSection.astro";
+import PinnedProjectsSection from "../components/xevrion/PinnedProjectsSection.astro";
+import OpenSourceSection from "../components/xevrion/OpenSourceSection.astro";
+import WritingSection from "../components/xevrion/WritingSection.astro";
+import ContributionsSection from "../components/xevrion/ContributionsSection.astro";
+import LargeUsernameSection from "../components/xevrion/LargeUsernameSection.astro";
+import { getGitHubPortfolioData } from "../lib/github";
+import { getSpotifyActivity } from "../lib/spotify";
+
+// Edge-cache for 5 minutes and serve stale-while-revalidate for 1 hour so live GitHub data stays fast and fresh
+Astro.response.headers.set(
+  "Cache-Control",
+  "public, s-maxage=300, stale-while-revalidate=3600",
+);
+
+const [github, posts, spotify] = await Promise.all([
+  getGitHubPortfolioData(),
+  getCollection("blog"),
+  getSpotifyActivity(),
+]);
 ---
 
 <BaseLayout
-  title="gourav | Home"
-  description="hey, my name's gourav. i enjoy writing code in c, c++, go, and python."
+  title={`${github.profile.name} — Systems & Open Source`}
+  description="Systems programming, networking, and open source."
+  username={github.profile.name}
 >
-  <main class="mx-auto w-full flex-1 text-foreground/80">
-    <Hero />
-    <CurrentlyWorkingOn />
-    <PinnedProjects />
-    <Connections />
+  <main class="flex flex-1 flex-col gap-16 pb-4 sm:gap-20">
+    <HeroSection
+      profile={github.profile}
+      lastPush={github.lastPush}
+      contributions={github.contributions}
+      workRepos={github.workRepos}
+      allExternalPRs={github.allExternalPRs}
+      spotify={spotify}
+    />
+
+    <WorkSection workRepos={github.workRepos} />
+
+    <PinnedProjectsSection
+      pinnedRepos={github.pinnedRepos}
+      githubUrl={github.profile.htmlUrl}
+    />
+
+    <OpenSourceSection
+      allExternalPRs={github.allExternalPRs}
+      ossRepos={github.ossRepos}
+      recentCommits={github.recentCommits}
+      totalCommitsCount={github.totalCommitsCount}
+    />
+
+    <WritingSection posts={posts} />
+
+    <ContributionsSection
+      contributions={github.contributions}
+      username={github.profile.login}
+      githubUrl={github.profile.htmlUrl}
+    />
   </main>
+
+  <LargeUsernameSection username={github.profile.login} />
 </BaseLayout>
