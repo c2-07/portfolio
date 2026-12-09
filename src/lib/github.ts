@@ -921,7 +921,7 @@ export async function fetchCommitsPage(
   }
 }
 
-const CACHE_TTL_MS = 15 * 60 * 1000;
+const CACHE_TTL_MS = import.meta.env?.DEV ? 15 * 1000 : 60 * 1000;
 
 const allReposCache = new Map<
   string,
@@ -944,17 +944,22 @@ export async function fetchAllPublicRepos(
   const task = (async () => {
     const headers = getAuthHeaders();
     try {
-      // Try Search API first (includes topics & homepage URL)
-      const res = await fetchWithTimeout(
-        `https://api.github.com/search/repositories?q=user:${encodeURIComponent(username)}&sort=updated&order=desc&per_page=100`,
-        { headers },
-      );
+      // In prod with GITHUB_TOKEN, use authenticated REST /repos (5,000 req/hr, no search-index lag).
+      // In dev without a token, use public Search API (separate rate-limit bucket).
+      const url = hasGitHubToken()
+        ? `https://api.github.com/users/${encodeURIComponent(username)}/repos?type=owner&sort=pushed&per_page=100`
+        : `https://api.github.com/search/repositories?q=user:${encodeURIComponent(username)}&sort=updated&order=desc&per_page=100`;
+      const res = await fetchWithTimeout(url, { headers });
       if (res.ok) {
         const data = await res.json();
-        const items: any[] = Array.isArray(data.items) ? data.items : [];
+        const items: any[] = Array.isArray(data)
+          ? data
+          : Array.isArray(data.items)
+            ? data.items
+            : [];
         if (items.length > 0) {
           const repos = items
-            .filter((r) => !r.fork)
+            .filter((r) => !r.fork && !r.private)
             .map((r) => {
               const lang = r.language || null;
               return {
@@ -1086,9 +1091,36 @@ export async function getGitHubPortfolioData(
       ]);
 
     const prev = cached?.data;
+    const newestCommit = commitsPage.commits[0];
+    const commitAsPush: LastPush | null =
+      newestCommit && newestCommit.date
+        ? {
+            repo: newestCommit.repoFullName,
+            url: newestCommit.url,
+            pushedAt: newestCommit.date,
+            relative: formatRelativeTime(newestCommit.date),
+          }
+        : null;
+
+    let freshestPush = lastPush ?? prev?.lastPush ?? null;
+    if (
+      commitAsPush &&
+      (!freshestPush ||
+        new Date(commitAsPush.pushedAt).getTime() >
+          new Date(freshestPush.pushedAt).getTime())
+    ) {
+      freshestPush = commitAsPush;
+    }
+    if (freshestPush) {
+      freshestPush = {
+        ...freshestPush,
+        relative: formatRelativeTime(freshestPush.pushedAt),
+      };
+    }
+
     const data: GitHubPortfolioData = {
       profile,
-      lastPush: lastPush ?? prev?.lastPush ?? null,
+      lastPush: freshestPush,
       pinnedRepos:
         pinnedRepos.length > 0 ? pinnedRepos : (prev?.pinnedRepos ?? []),
       contributions:

@@ -13,10 +13,10 @@ import LargeUsernameSection from "../components/xevrion/LargeUsernameSection.ast
 import { getGitHubPortfolioData } from "../lib/github";
 import { getSpotifyActivity } from "../lib/spotify";
 
-// Edge-cache for 5 minutes and serve stale-while-revalidate for 1 hour so live GitHub data stays fast and fresh
+// Edge-cache for 60s and serve stale-while-revalidate for 5 minutes so live GitHub data stays fast and fresh
 Astro.response.headers.set(
   "Cache-Control",
-  "public, s-maxage=300, stale-while-revalidate=3600",
+  "public, s-maxage=60, stale-while-revalidate=300",
 );
 
 const [github, posts, spotify] = await Promise.all([
