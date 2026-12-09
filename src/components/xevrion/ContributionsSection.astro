@@ -127,7 +127,8 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
             role="grid"
             aria-label={`Contributions over the last ${weeks.length} weeks`}
             data-cols={weeks.length}
-            class="flex flex-col gap-[3px]"
+            data-board-flipped="false"
+            class="contrib-board flex flex-col gap-[3px]"
           >
             {
               [0, 1, 2, 3, 4, 5, 6].map((rowIdx) => (
@@ -146,6 +147,7 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
                       day.count === 0
                         ? `No contributions on ${formatFullDate(day.date)}`
                         : `${day.count} contribution${day.count === 1 ? "" : "s"} on ${formatFullDate(day.date)}`;
+                    const waveMs = Math.round((colIdx + rowIdx * 1.35) * 14);
                     return (
                       <div
                         role="gridcell"
@@ -154,8 +156,8 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
                         data-col={colIdx}
                         data-level={day.level}
                         data-tip={tip}
-                        class="contrib-cell rounded-[2px] transition-colors duration-150"
-                        style={`width:10px;height:10px;background-color:var(--grid-cell-${day.level})`}
+                        class="contrib-cell cursor-pointer rounded-[2px]"
+                        style={`width:10px;height:10px;--cell-bg:var(--grid-cell-${day.level});--wave-delay:${waveMs}ms;`}
                       />
                     );
                   })}
@@ -202,8 +204,113 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
   </div>
 </section>
 
+<style>
+  .contrib-board {
+    perspective: 420px;
+  }
+
+  .contrib-cell {
+    background-color: var(--cell-bg);
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition:
+      background-color 0.16s ease,
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.2s ease;
+  }
+
+  /* Unflipped initial state before scrolling into view */
+  .contrib-board[data-board-flipped="false"] .contrib-cell:not([data-level="0"]) {
+    background-color: var(--grid-cell-0);
+    transform: rotateY(-180deg) scale(0.88);
+  }
+
+  /* Diagonal Go / Othello stone-flip wave on scroll-in */
+  @keyframes go-stone-flip {
+    0% {
+      transform: rotateY(-180deg) scale(0.86);
+      background-color: var(--grid-cell-0);
+    }
+    46% {
+      transform: rotateY(-90deg) scale(1.22);
+      background-color: var(--grid-cell-0);
+    }
+    52% {
+      transform: rotateY(-84deg) scale(1.24);
+      background-color: var(--cell-bg);
+      box-shadow: 0 0 8px color-mix(in oklab, var(--live) 55%, transparent);
+    }
+    100% {
+      transform: rotateY(0deg) scale(1);
+      background-color: var(--cell-bg);
+      box-shadow: none;
+    }
+  }
+
+  @keyframes go-board-ripple {
+    0% {
+      transform: rotateY(0deg);
+    }
+    45% {
+      transform: rotateY(32deg) scale(0.92);
+    }
+    100% {
+      transform: rotateY(0deg);
+    }
+  }
+
+  @keyframes go-stone-click-flip {
+    0% {
+      transform: rotateY(0deg) scale(1);
+    }
+    45% {
+      transform: rotateY(90deg) scale(1.26);
+      filter: brightness(1.35);
+    }
+    100% {
+      transform: rotateY(180deg) scale(1);
+      filter: brightness(1);
+    }
+  }
+
+  .contrib-board[data-board-flipped="true"] .contrib-cell:not([data-level="0"]) {
+    animation: go-stone-flip 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--wave-delay, 0ms);
+  }
+
+  .contrib-board[data-board-flipped="true"] .contrib-cell[data-level="0"] {
+    animation: go-board-ripple 0.42s ease-out both;
+    animation-delay: var(--wave-delay, 0ms);
+  }
+
+  .contrib-cell:hover {
+    transform: scale(1.25);
+    z-index: 2;
+  }
+
+  .contrib-cell.stone-flipping {
+    animation: go-stone-click-flip 0.38s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    animation-delay: var(--click-delay, 0ms) !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .contrib-board[data-board-flipped="false"] .contrib-cell:not([data-level="0"]) {
+      background-color: var(--cell-bg);
+      transform: none;
+    }
+    .contrib-cell,
+    .contrib-board[data-board-flipped="true"] .contrib-cell,
+    .contrib-cell.stone-flipping {
+      animation: none !important;
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+</style>
+
 <script is:inline>
   (function () {
+    const section = document.getElementById("contributions");
     const wrapper = document.getElementById("contrib-wrapper");
     const grid = document.getElementById("contrib-grid");
     const tooltip = document.getElementById("contrib-tooltip");
@@ -214,6 +321,25 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
     const cells = Array.from(grid.querySelectorAll(".contrib-cell"));
     const cols = parseInt(grid.getAttribute("data-cols") || "53", 10);
     const rows = 7;
+
+    // Trigger Go-board diagonal flip wave once when Contributions enters viewport
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion || !("IntersectionObserver" in window)) {
+      grid.setAttribute("data-board-flipped", "true");
+    } else if (section) {
+      const boardIo = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            grid.setAttribute("data-board-flipped", "true");
+            boardIo.disconnect();
+            break;
+          }
+        },
+        { rootMargin: "0px 0px -40px 0px", threshold: 0.15 },
+      );
+      boardIo.observe(section);
+    }
 
     // Delegated hover tooltip with dynamic width clamping
     grid.addEventListener("mouseover", (e) => {
@@ -254,10 +380,43 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
       cellMap.set(`${r},${col}`, c);
     });
 
+    function triggerStoneFlip(el, delayMs) {
+      if (reducedMotion) return;
+      el.classList.remove("stone-flipping");
+      el.style.setProperty("--click-delay", `${delayMs}ms`);
+      void el.offsetWidth;
+      el.classList.add("stone-flipping");
+      window.setTimeout(() => {
+        el.classList.remove("stone-flipping");
+      }, 420 + delayMs);
+    }
+
+    // Click any stone to send a local Go/Othello flip ripple across nearby stones
+    grid.addEventListener("click", (e) => {
+      if (timer || reducedMotion) return;
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      const cell = target.closest(".contrib-cell");
+      if (!cell) return;
+      const r0 = parseInt(cell.getAttribute("data-row") || "0", 10);
+      const c0 = parseInt(cell.getAttribute("data-col") || "0", 10);
+      const radius = 3;
+      for (let dr = -radius; dr <= radius; dr++) {
+        for (let dc = -radius; dc <= radius; dc++) {
+          const dist = Math.hypot(dr, dc);
+          if (dist > radius) continue;
+          const neighbor = cellMap.get(`${r0 + dr},${c0 + dc}`);
+          if (!neighbor) continue;
+          triggerStoneFlip(neighbor, Math.round(dist * 55));
+        }
+      }
+    });
+
     function resetGrid() {
       cells.forEach((c) => {
         const lvl = c.getAttribute("data-level") || "0";
-        c.style.backgroundColor = `var(--grid-cell-${lvl})`;
+        c.style.setProperty("--cell-bg", `var(--grid-cell-${lvl})`);
+        c.style.backgroundColor = "";
       });
     }
 
@@ -284,14 +443,18 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
           alive += next[r][c];
         }
       }
+      const prev = board;
       board = next;
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const el = cellMap.get(`${r},${c}`);
           if (!el) continue;
-          el.style.backgroundColor = board[r][c]
-            ? "var(--live)"
-            : "var(--grid-cell-0)";
+          const changed = prev[r][c] !== board[r][c];
+          el.style.setProperty(
+            "--cell-bg",
+            board[r][c] ? "var(--live)" : "var(--grid-cell-0)",
+          );
+          if (changed) triggerStoneFlip(el, 0);
         }
       }
       if (alive === 0 && timer) {
@@ -322,7 +485,7 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
           );
           if (lifeLabel) lifeLabel.textContent = "stop life";
           stepLife();
-          timer = setInterval(stepLife, 220);
+          timer = setInterval(stepLife, 240);
         }
       });
     }
