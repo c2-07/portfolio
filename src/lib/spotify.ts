@@ -41,7 +41,13 @@ function getSpotifyEnv() {
   return { client_id, client_secret, refresh_token };
 }
 
+let cachedAccessToken: { token: string; expiresAt: number } | null = null;
+
 export const getAccessToken = async () => {
+  if (cachedAccessToken && Date.now() < cachedAccessToken.expiresAt) {
+    return { access_token: cachedAccessToken.token };
+  }
+
   const { client_id, client_secret, refresh_token } = getSpotifyEnv();
   const basic = btoa(`${client_id}:${client_secret}`);
   const response = await fetch(TOKEN_ENDPOINT, {
@@ -60,7 +66,15 @@ export const getAccessToken = async () => {
   if (!response.ok) {
     throw new Error(`Spotify token HTTP ${response.status}`);
   }
-  return response.json();
+  const json = await response.json();
+  if (json?.access_token) {
+    const ttlMs = Math.max(60, (Number(json.expires_in) || 3600) - 300) * 1000;
+    cachedAccessToken = {
+      token: json.access_token,
+      expiresAt: Date.now() + ttlMs,
+    };
+  }
+  return json;
 };
 
 export const getNowPlaying = async () => {
@@ -323,7 +337,7 @@ export async function getTopArtists(limit = 6): Promise<SpotifyArtist[]> {
 
     const authHeader = { Authorization: `Bearer ${accessToken}` };
 
-    for (const range of ["short_term", "medium_term"] as const) {
+    for (const range of ["short_term", "medium_term", "long_term"] as const) {
       const res = await fetch(
         `${TOP_ARTISTS_ENDPOINT}?time_range=${range}&limit=${limit}`,
         {
@@ -331,7 +345,11 @@ export async function getTopArtists(limit = 6): Promise<SpotifyArtist[]> {
           signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS),
         },
       );
-      if (!res.ok) continue;
+      if (!res.ok) {
+        console.warn(`Spotify top/artists (${range}) HTTP ${res.status}`);
+        if (res.status === 401 || res.status === 403) break;
+        continue;
+      }
       const json = await res.json();
       const items = Array.isArray(json?.items) ? json.items : [];
       if (items.length === 0) continue;
