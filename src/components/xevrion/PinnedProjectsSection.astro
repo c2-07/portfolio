@@ -48,7 +48,7 @@ const countLabel = String(pinnedRepos.length).padStart(2, "0");
             target="_blank"
             rel="noopener noreferrer"
             style={`--accent:${repo.languageColor}`}
-            class="group relative isolate flex h-full flex-col justify-between gap-4 overflow-hidden rounded-[16px] border border-border bg-surface/70 p-5 transition-[border-color,background-color,transform,scale] duration-200 ease-(--ease-out) hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-2/70 active:scale-[0.985]"
+            class="spotlight-card group relative isolate flex h-full flex-col justify-between gap-4 overflow-hidden rounded-[16px] border border-border bg-surface/70 p-5 transition-[border-color,background-color,transform,scale] duration-200 ease-(--ease-out) hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-2/70 active:scale-[0.985]"
           >
             <!-- Subtle top-edge accent shimmer on hover -->
             <span
@@ -132,3 +132,17 @@ const countLabel = String(pinnedRepos.length).padStart(2, "0");
     }
   </ul>
 </section>
+
+<script is:inline>
+  (function () {
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    if (!finePointer.matches) return;
+    document.querySelectorAll(".spotlight-card").forEach((card) => {
+      card.addEventListener("pointermove", (e) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--sx", `${(e.clientX - r.left).toFixed(1)}px`);
+        card.style.setProperty("--sy", `${(e.clientY - r.top).toFixed(1)}px`);
+      });
+    });
+  })();
+</script>
