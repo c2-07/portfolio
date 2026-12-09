@@ -366,10 +366,10 @@ li[data-diff-visible="true"] .diff-block {
   opacity: 0.85;
 }
 
-/* 1. Contributions — Live ECG oscilloscope sweep + leading scanner dot */
+/* 1. Contributions — Live ECG oscilloscope sweep + leading scanner dot (pathLength=100) */
 @keyframes ecg-trace-sweep {
   0% {
-    stroke-dashoffset: 18;
+    stroke-dashoffset: 30;
     opacity: 0;
   }
   10% {
@@ -379,29 +379,25 @@ li[data-diff-visible="true"] .diff-block {
     opacity: 1;
   }
   100% {
-    stroke-dashoffset: -48;
+    stroke-dashoffset: -102;
     opacity: 0;
   }
 }
 
-@keyframes ecg-dot-travel {
+@keyframes ecg-head-travel {
   0% {
-    offset-distance: 0%;
+    stroke-dashoffset: 1;
     opacity: 0;
-    transform: scale(0.5);
   }
   10% {
     opacity: 1;
-    transform: scale(1);
   }
   85% {
     opacity: 1;
-    transform: scale(1);
   }
   100% {
-    offset-distance: 100%;
+    stroke-dashoffset: -102;
     opacity: 0;
-    transform: scale(0.5);
   }
 }
 
@@ -410,14 +406,14 @@ li[data-diff-visible="true"] .diff-block {
 }
 
 .stat-icon-pulse .ecg-sweep {
-  stroke-dasharray: 18 48;
-  stroke-dashoffset: 18;
+  stroke-dasharray: 28 102;
+  stroke-dashoffset: 30;
   opacity: 0;
 }
 
-.stat-icon-pulse .ecg-dot {
-  offset-path: path("M2 12h4l3-9 6 18 3-9h4");
-  offset-distance: 0%;
+.stat-icon-pulse .ecg-head {
+  stroke-dasharray: 0.1 102;
+  stroke-dashoffset: 1;
   opacity: 0;
   filter: drop-shadow(0 0 4px var(--tone));
 }
@@ -431,39 +427,35 @@ li[data-diff-visible="true"] .diff-block {
   animation: ecg-trace-sweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-.stat-item:hover .stat-icon-pulse .ecg-dot {
-  animation: ecg-dot-travel 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+.stat-item:hover .stat-icon-pulse .ecg-head {
+  animation: ecg-head-travel 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* 2. PRs merged — Commit packet travels branch curve & triggers merge ripple */
+/* 2. PRs merged — Commit packet travels branch curve & triggers merge ripple (pathLength=100) */
 @keyframes merge-packet-travel {
   0% {
-    offset-distance: 0%;
+    stroke-dashoffset: 2;
     opacity: 0;
-    transform: scale(0.6);
   }
   12% {
     opacity: 1;
-    transform: scale(1.1);
   }
   56% {
-    offset-distance: 100%;
+    stroke-dashoffset: -98;
     opacity: 1;
-    transform: scale(1);
   }
   65%, 100% {
-    offset-distance: 100%;
+    stroke-dashoffset: -102;
     opacity: 0;
-    transform: scale(0.3);
   }
 }
 
 @keyframes merge-branch-charge {
   0% {
-    stroke-dashoffset: 16;
+    stroke-dashoffset: 100;
     opacity: 0;
   }
-  15% {
+  12% {
     opacity: 1;
   }
   58% {
@@ -481,7 +473,7 @@ li[data-diff-visible="true"] .diff-block {
     transform: scale(1);
   }
   62% {
-    transform: scale(1.28);
+    transform: scale(1.26);
   }
   78% {
     transform: scale(0.95);
@@ -497,7 +489,7 @@ li[data-diff-visible="true"] .diff-block {
     opacity: 0.85;
   }
   100% {
-    transform: scale(2.45);
+    transform: scale(2.35);
     opacity: 0;
   }
 }
@@ -508,14 +500,14 @@ li[data-diff-visible="true"] .diff-block {
 }
 
 .stat-icon-merge .merge-branch-flow {
-  stroke-dasharray: 16;
-  stroke-dashoffset: 16;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
   opacity: 0;
 }
 
 .stat-icon-merge .merge-packet {
-  offset-path: path("M6 6 L6 9 A9 9 0 0 0 15 18 L18 18");
-  offset-distance: 0%;
+  stroke-dasharray: 0.1 105;
+  stroke-dashoffset: 2;
   opacity: 0;
   filter: drop-shadow(0 0 4px var(--tone));
 }
@@ -635,7 +627,7 @@ li[data-diff-visible="true"] .diff-block {
 
 .stat-icon-flame .flame-core {
   transform-origin: 12px 19px;
-  opacity: 0.25;
+  opacity: 0;
   transition: opacity 0.25s ease;
 }
 
