@@ -22,7 +22,7 @@ const isLive = Boolean(initial?.isPlaying);
 
   <div class="flex items-center gap-4">
     <!-- Album Art -->
-    <div class="relative size-16 shrink-0 overflow-hidden rounded-[12px] border border-border/80 bg-surface-2 sm:size-[72px]">
+    <div class="relative size-16 shrink-0 overflow-hidden rounded-xl border border-border/80 bg-surface-2 sm:size-18">
       <img
         id="spotify-album-art"
         src={initial?.albumImageUrl || ""}
@@ -59,9 +59,9 @@ const isLive = Boolean(initial?.isPlaying);
             hasTrack ? "" : "hidden"
           }`}
         >
-          <span class="eq-bar h-full w-[2px] rounded-full bg-current"></span>
-          <span class="eq-bar h-full w-[2px] rounded-full bg-current"></span>
-          <span class="eq-bar h-full w-[2px] rounded-full bg-current"></span>
+          <span class="eq-bar h-full w-0.5 rounded-full bg-current"></span>
+          <span class="eq-bar h-full w-0.5 rounded-full bg-current"></span>
+          <span class="eq-bar h-full w-0.5 rounded-full bg-current"></span>
         </span>
         <span id="spotify-status-text">
           {isLive ? "listening now" : hasTrack ? "recently played" : "not playing"}

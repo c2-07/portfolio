@@ -1,20 +1,17 @@
 ---
 import SpeedInsights from "@vercel/speed-insights/astro";
 import "../styles/global.css";
-import { GITHUB_USERNAME } from "../lib/github";
 import SideRails from "../components/sections/SideRails.astro";
 
 interface Props {
   title?: string;
   description?: string;
-  username?: string;
   breadcrumb?: { label: string; href?: string }[];
 }
 
 const {
   title = "gourav — systems & networking",
   description = "Systems programming, networking, and open source.",
-  username = GITHUB_USERNAME,
   breadcrumb = [],
 } = Astro.props;
 ---
@@ -53,7 +50,7 @@ const {
     <div
       id="scroll-progress-bar"
       aria-hidden="true"
-      class="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] origin-left scale-x-0 bg-foreground/35 will-change-transform"
+      class="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-foreground/35 will-change-transform"
     ></div>
 
     <header class="page relative z-40">

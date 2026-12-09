@@ -155,7 +155,7 @@ const hasMoreActivity =
                   width="32"
                   height="32"
                   loading="lazy"
-                  class="size-8 shrink-0 rounded-[8px] bg-surface-2 object-cover outline outline-1 -outline-offset-1 outline-foreground/10"
+                  class="size-8 shrink-0 rounded-[8px] bg-surface-2 object-cover outline -outline-offset-1 outline-foreground/10"
                 />
 
                 <span class="min-w-0 flex-1">
@@ -178,7 +178,7 @@ const hasMoreActivity =
                           {blocks.map((b, bIdx) => (
                             <span
                               style={`--bi:${bIdx}`}
-                              class={`diff-block size-[8px] rounded-[1.5px] ${
+                              class={`diff-block size-2 rounded-[1.5px] ${
                                 b === "add"
                                   ? "bg-[#3fb950]"
                                   : b === "del"
@@ -286,7 +286,7 @@ const hasMoreActivity =
       for (let i = 0; i < addCount; i++) cls.push("bg-[#3fb950]");
       for (let i = 0; i < delCount; i++) cls.push("bg-[#f85149]");
       while (cls.length < 5) cls.push("bg-foreground/15");
-      return `<span aria-hidden="true" class="hidden shrink-0 gap-px sm:flex">${cls.map((c, idx) => `<span style="--bi:${idx}" class="diff-block size-[8px] rounded-[1.5px] ${c}"></span>`).join("")}</span>`;
+      return `<span aria-hidden="true" class="hidden shrink-0 gap-px sm:flex">${cls.map((c, idx) => `<span style="--bi:${idx}" class="diff-block size-2 rounded-[1.5px] ${c}"></span>`).join("")}</span>`;
     }
 
     function safeHttpUrl(raw) {
@@ -309,7 +309,7 @@ const hasMoreActivity =
       const avatar = escapeHtml(safeHttpUrl(c.ownerAvatarUrl));
       li.innerHTML = `
         <a href="${href}" target="_blank" rel="noopener noreferrer" class="group relative isolate flex items-center gap-3.5 rounded-[12px] px-3 py-2.5 transition-colors duration-150 hover:bg-surface-2">
-          <img src="${avatar}" alt="" width="32" height="32" loading="lazy" class="size-8 shrink-0 rounded-[8px] bg-surface-2 object-cover outline outline-1 -outline-offset-1 outline-foreground/10" />
+          <img src="${avatar}" alt="" width="32" height="32" loading="lazy" class="size-8 shrink-0 rounded-[8px] bg-surface-2 object-cover outline -outline-offset-1 outline-foreground/10" />
           <span class="min-w-0 flex-1">
             <span class="block text-[15px] leading-[1.45] text-foreground max-sm:line-clamp-2 sm:truncate">${escapeHtml(c.message)}</span>
             <span class="mt-0.5 flex items-center gap-2 font-mono text-[12px] text-subtle">

@@ -31,7 +31,6 @@ const [github, posts, spotifyOverview] = await Promise.all([
 <BaseLayout
   title={`${github.profile.name} — Systems & Open Source`}
   description="Systems programming, networking, and open source."
-  username={github.profile.name}
 >
   <main class="flex flex-1 flex-col gap-16 pb-4 sm:gap-20">
     <HeroSection

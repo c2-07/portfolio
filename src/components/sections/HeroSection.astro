@@ -66,19 +66,19 @@ const displayName = profile.name || "Gourav";
 <section class="page pt-12 sm:pt-16">
   <!-- Avatar + 30-day contribution ring + Name -->
   <div class="flex items-center gap-5">
-    <div class="group/ring relative z-10 size-[72px] shrink-0" tabindex="0">
+    <div class="group/ring relative z-10 size-18 shrink-0" tabindex="0">
       <img
         src={profile.avatarUrl}
         alt={displayName}
         width="72"
         height="72"
         decoding="async"
-        class="size-[72px] rounded-full object-cover outline outline-1 -outline-offset-1 outline-foreground/10"
+        class="size-18 rounded-full object-cover outline -outline-offset-1 outline-foreground/10"
       />
       <svg
         aria-hidden="true"
         viewBox="0 0 80 80"
-        class="pointer-events-none absolute -inset-2 size-[88px]"
+        class="pointer-events-none absolute -inset-2 size-22"
         fill="none"
         stroke-width="2"
         stroke-linecap="round"
@@ -178,9 +178,9 @@ const displayName = profile.name || "Gourav";
           data-playing={spotify?.isPlaying ? "true" : "false"}
           class="eq-bars inline-flex h-3 shrink-0 items-end gap-[2px]"
         >
-          <span class="eq-bar h-full w-[2px] rounded-full bg-current"></span>
-          <span class="eq-bar h-full w-[2px] rounded-full bg-current"></span>
-          <span class="eq-bar h-full w-[2px] rounded-full bg-current"></span>
+          <span class="eq-bar h-full w-0.5 rounded-full bg-current"></span>
+          <span class="eq-bar h-full w-0.5 rounded-full bg-current"></span>
+          <span class="eq-bar h-full w-0.5 rounded-full bg-current"></span>
         </span>
         <span id="hero-spotify-text" class="truncate">
           {spotify?.isPlaying ? `listening to ${spotify.title}` : ""}
@@ -433,7 +433,7 @@ const displayName = profile.name || "Gourav";
               aria-label="X"
               class="press relative isolate grid size-10 place-items-center rounded-full text-subtle transition-[color,transform] duration-150 hover:text-foreground focus-visible:text-foreground"
             >
-              <svg fill="currentColor" viewBox="0 0 512 512" class="size-[16px]">
+              <svg fill="currentColor" viewBox="0 0 512 512" class="size-4">
                 <path d="M389.2 48h70.6L305.6 224.2 487 464H345L233.7 318.6 106.5 464H35.8L200.7 275.5 26.8 48H172.4L272.9 180.9 389.2 48zM364.4 421.8h39.1L151.1 88h-42L364.4 421.8z"></path>
               </svg>
             </a>
