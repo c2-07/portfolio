@@ -108,7 +108,10 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
       </div>
 
       <!-- Scrollable / responsive heatmap -->
-      <div class="min-w-0 flex-1 overflow-x-auto px-[3px] pt-[3px] pb-2">
+      <div
+        id="contrib-scroll"
+        class="min-w-0 flex-1 overflow-x-auto px-[3px] pt-[3px] pb-2"
+      >
         <div style={`width:${gridWidthPx}px`}>
           <!-- Month labels -->
           <div aria-hidden="true" class="relative h-5 font-mono text-[10px] text-subtle">
@@ -312,11 +315,20 @@ const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
   (function () {
     const section = document.getElementById("contributions");
     const wrapper = document.getElementById("contrib-wrapper");
+    const scrollEl = document.getElementById("contrib-scroll");
     const grid = document.getElementById("contrib-grid");
     const tooltip = document.getElementById("contrib-tooltip");
     const lifeBtn = document.getElementById("contrib-life-btn");
     const lifeLabel = document.getElementById("contrib-life-label");
     if (!wrapper || !grid || !tooltip) return;
+
+    // On narrow/mobile screens, start scrolled to the latest weeks (right edge)
+    if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+      scrollEl.scrollLeft = scrollEl.scrollWidth;
+      requestAnimationFrame(() => {
+        scrollEl.scrollLeft = scrollEl.scrollWidth;
+      });
+    }
 
     const cells = Array.from(grid.querySelectorAll(".contrib-cell"));
     const cols = parseInt(grid.getAttribute("data-cols") || "53", 10);
