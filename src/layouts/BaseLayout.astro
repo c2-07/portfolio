@@ -2,6 +2,7 @@
 import SpeedInsights from "@vercel/speed-insights/astro";
 import "../styles/global.css";
 import { GITHUB_USERNAME } from "../lib/github";
+import SideRails from "../components/xevrion/SideRails.astro";
 
 interface Props {
   title?: string;
@@ -36,7 +37,7 @@ const {
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <script is:inline>
@@ -152,21 +153,9 @@ const {
 
     <slot />
 
+    <SideRails />
+
     <SpeedInsights />
-
-    <script>
-      import Lenis from "lenis";
-
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        new Lenis({
-          autoRaf: true,
-          lerp: 0.11,
-          wheelMultiplier: 0.88,
-          smoothWheel: true,
-          anchors: true,
-        });
-      }
-    </script>
 
     <script is:inline>
       (function () {
