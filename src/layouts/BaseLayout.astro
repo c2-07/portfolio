@@ -26,6 +26,12 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="GouraV — Writing RSS"
+      href="/rss.xml"
+    />
     <title>{title}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -42,6 +48,13 @@ const {
     </script>
   </head>
   <body class="flex min-h-dvh flex-col bg-background text-foreground antialiased">
+    <!-- Scroll progress hairline -->
+    <div
+      id="scroll-progress-bar"
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] origin-left scale-x-0 bg-foreground/35 will-change-transform"
+    ></div>
+
     <header class="page relative z-40">
       <div class="flex h-20 items-center justify-between gap-4">
         <nav aria-label="Breadcrumb" class="min-w-0">
@@ -157,6 +170,228 @@ const {
           const isLight = document.documentElement.classList.toggle("light");
           localStorage.setItem("theme", isLight ? "light" : "dark");
           sync();
+        });
+      })();
+
+      // Top scroll progress bar + staggered scroll-reveal for sections & cards
+      (function () {
+        const reducedMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        );
+
+        // Smooth top scroll progress bar
+        const bar = document.getElementById("scroll-progress-bar");
+        if (bar) {
+          let barRaf = 0;
+          const updateBar = () => {
+            const max = Math.max(
+              1,
+              document.documentElement.scrollHeight - window.innerHeight,
+            );
+            const p = Math.max(0, Math.min(1, window.scrollY / max));
+            bar.style.transform = `scaleX(${p.toFixed(4)})`;
+          };
+          const scheduleBar = () => {
+            cancelAnimationFrame(barRaf);
+            barRaf = requestAnimationFrame(updateBar);
+          };
+          window.addEventListener("scroll", scheduleBar, { passive: true });
+          window.addEventListener("resize", scheduleBar, { passive: true });
+          updateBar();
+        }
+
+        if (reducedMotion.matches) return;
+
+        const targets = Array.from(
+          document.querySelectorAll(
+            "main > section.section, #projects ul > li, #oss-commits-list > li:not(.hidden), #writing ul > li, [data-reveal]",
+          ),
+        );
+        if (targets.length === 0) return;
+
+        targets.forEach((el) => {
+          if (!el.hasAttribute("data-reveal")) {
+            el.setAttribute("data-reveal", "");
+          }
+        });
+        document.documentElement.classList.add("reveal-ready");
+
+        const io = new IntersectionObserver(
+          (entries) => {
+            let batchIdx = 0;
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              const el = entry.target;
+              el.style.transitionDelay = `${Math.min(batchIdx * 55, 280)}ms`;
+              el.setAttribute("data-reveal", "visible");
+              io.unobserve(el);
+              batchIdx += 1;
+            }
+          },
+          { rootMargin: "0px 0px -30px 0px", threshold: 0.05 },
+        );
+
+        targets.forEach((el) => io.observe(el));
+      })();
+
+      // Console ASCII signature + Konami / "matrix" Easter Egg
+      (function () {
+        if (!window.__c207Greeted) {
+          window.__c207Greeted = true;
+          console.log(
+            "%c" +
+              "  ____ ____        ___ _____ \n" +
+              " / ___|___ \\      / _ \\___  |\n" +
+              "| |     __) |____| | | | / / \n" +
+              "| |___ / __/_____| |_| |/ /  \n" +
+              " \\____|_____|     \\___//_/   \n",
+            "color:#3fcf6e;font-family:monospace;font-weight:bold;line-height:1.15;",
+          );
+          console.log(
+            "%cgithub.com/c2-07  ·  psst: try typing 'matrix' or the Konami code ↑↑↓↓←→←→BA",
+            "color:#8e8e93;font-family:monospace;font-size:11px;",
+          );
+        }
+
+        const konami = [
+          "ArrowUp",
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowLeft",
+          "ArrowRight",
+          "b",
+          "a",
+        ];
+        const word = "matrix";
+        let kIdx = 0;
+        let wBuf = "";
+        let activeCleanup = null;
+
+        function launchMatrix() {
+          if (activeCleanup) return;
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+          const overlay = document.createElement("div");
+          overlay.setAttribute("role", "dialog");
+          overlay.setAttribute("aria-label", "Matrix mode easter egg");
+          overlay.style.cssText =
+            "position:fixed;inset:0;z-index:9999;background:rgba(5,8,6,0.88);backdrop-filter:blur(2px);cursor:pointer;opacity:0;transition:opacity 240ms ease;";
+
+          const canvas = document.createElement("canvas");
+          canvas.style.cssText = "display:block;width:100%;height:100%;";
+          overlay.appendChild(canvas);
+
+          const hud = document.createElement("div");
+          hud.style.cssText =
+            "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:9999px;border:1px solid rgba(63,207,110,0.35);background:rgba(8,12,9,0.88);color:#3fcf6e;font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:0.02em;white-space:nowrap;box-shadow:0 8px 30px rgba(0,0,0,0.45);";
+          hud.textContent = "C2-07 // MATRIX MODE — press ESC or click to exit";
+          overlay.appendChild(hud);
+
+          document.body.appendChild(overlay);
+          requestAnimationFrame(() => {
+            overlay.style.opacity = "1";
+          });
+
+          const ctx = canvas.getContext("2d");
+          const glyphs = "01アイウエオカキクケコサシスセソタチツテトナニヌネノC207{}[]<>/\\*+-";
+          const fontSize = 15;
+          let cols = 0;
+          let drops = [];
+          let rafId = 0;
+          let lastTick = 0;
+
+          function resize() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(window.innerWidth * dpr);
+            canvas.height = Math.floor(window.innerHeight * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            cols = Math.ceil(window.innerWidth / fontSize);
+            drops = Array.from({ length: cols }, () =>
+              Math.floor(Math.random() * -(window.innerHeight / fontSize)),
+            );
+          }
+
+          resize();
+          window.addEventListener("resize", resize);
+
+          function frame(now) {
+            if (!reduced && now - lastTick >= 42) {
+              lastTick = now;
+              ctx.fillStyle = "rgba(5, 8, 6, 0.14)";
+              ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+              ctx.font = `${fontSize}px 'Geist Mono', monospace`;
+
+              for (let i = 0; i < cols; i++) {
+                const y = drops[i] * fontSize;
+                if (y > -fontSize && y < window.innerHeight + fontSize) {
+                  const ch = glyphs[Math.floor(Math.random() * glyphs.length)];
+                  ctx.fillStyle = Math.random() > 0.92 ? "#d9ffe4" : "#3fcf6e";
+                  ctx.fillText(ch, i * fontSize, y);
+                }
+                if (y > window.innerHeight && Math.random() > 0.975) {
+                  drops[i] = 0;
+                }
+                drops[i] += 1;
+              }
+            }
+            rafId = requestAnimationFrame(frame);
+          }
+
+          if (reduced) {
+            ctx.fillStyle = "#3fcf6e";
+            ctx.font = "15px 'Geist Mono', monospace";
+            ctx.fillText("C2-07 // WAKE UP, NEO.", 32, 48);
+          } else {
+            rafId = requestAnimationFrame(frame);
+          }
+
+          const close = () => {
+            if (!activeCleanup) return;
+            activeCleanup = null;
+            cancelAnimationFrame(rafId);
+            window.removeEventListener("resize", resize);
+            window.removeEventListener("keydown", onEsc);
+            overlay.style.opacity = "0";
+            window.setTimeout(() => overlay.remove(), 220);
+          };
+
+          const onEsc = (ev) => {
+            if (ev.key === "Escape") close();
+          };
+
+          overlay.addEventListener("click", close);
+          window.addEventListener("keydown", onEsc);
+          activeCleanup = close;
+        }
+
+        window.addEventListener("keydown", (e) => {
+          const tag = document.activeElement?.tagName;
+          if (tag === "INPUT" || tag === "TEXTAREA" || document.activeElement?.isContentEditable) {
+            return;
+          }
+
+          const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+          if (key === konami[kIdx]) {
+            kIdx += 1;
+            if (kIdx === konami.length) {
+              kIdx = 0;
+              launchMatrix();
+              return;
+            }
+          } else {
+            kIdx = key === konami[0] ? 1 : 0;
+          }
+
+          if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            wBuf = (wBuf + e.key.toLowerCase()).slice(-word.length);
+            if (wBuf === word) {
+              wBuf = "";
+              launchMatrix();
+            }
+          }
         });
       })();
     </script>
