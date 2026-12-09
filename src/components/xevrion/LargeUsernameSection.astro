@@ -10,8 +10,13 @@ const { username, wordmark = "GOURAV" } = Astro.props;
 <footer
   id="giant-username-section"
   aria-label={username}
-  class="relative mt-20 w-full overflow-hidden select-none"
+  class="relative z-40 mt-20 w-full overflow-x-clip bg-background select-none"
 >
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-x-0 -top-10 h-10"
+    style="background:linear-gradient(to top, var(--background), transparent)"
+  ></div>
   <div class="page">
     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-8 pb-2 font-mono text-[12px] text-subtle">
       <div class="flex items-center gap-1.5">
@@ -58,12 +63,19 @@ const { username, wordmark = "GOURAV" } = Astro.props;
     </div>
   </div>
 
-  <canvas
-    id="giant-username-canvas"
-    data-username={wordmark}
-    aria-hidden="true"
-    class="block h-[155px] w-full will-change-transform sm:h-[220px]"
-  ></canvas>
+  <div class="relative overflow-hidden">
+    <canvas
+      id="giant-username-canvas"
+      data-username={wordmark}
+      aria-hidden="true"
+      class="block h-[155px] w-full will-change-transform sm:h-[220px]"
+    ></canvas>
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0"
+      style="background:linear-gradient(to top, var(--background) 0%, transparent 38%)"
+    ></div>
+  </div>
 </footer>
 
 <script is:inline>
@@ -145,19 +157,19 @@ const { username, wordmark = "GOURAV" } = Astro.props;
       ctx.scale(scale, scale);
 
       const halfH = capH * 0.5;
-      const grad = ctx.createLinearGradient(0, -halfH, 0, capH * 0.27);
-      const rgb = isLight ? "23, 23, 23" : "237, 237, 237";
-      const topA = (isLight ? 0.36 : 0.4) * alphaScale;
-      const midA = (isLight ? 0.18 : 0.2) * alphaScale;
+      const grad = ctx.createLinearGradient(0, capH * 0.35, 0, -halfH);
+      const rgb = isLight ? "23, 23, 23" : "255, 255, 255";
+      const topA = (isLight ? 0.55 : 0.62) * alphaScale;
+      const midA = (isLight ? 0.22 : 0.24) * alphaScale;
 
-      grad.addColorStop(0, `rgba(${rgb}, ${topA.toFixed(3)})`);
-      grad.addColorStop(0.75, `rgba(${rgb}, ${midA.toFixed(3)})`);
-      grad.addColorStop(1, `rgba(${rgb}, 0.04)`);
+      grad.addColorStop(0, `rgba(${rgb}, 0.03)`);
+      grad.addColorStop(0.45, `rgba(${rgb}, ${midA.toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${rgb}, ${topA.toFixed(3)})`);
 
       ctx.strokeStyle = grad;
-      ctx.lineWidth = Math.max(1.25, fontSize * 0.0085);
-      ctx.lineJoin = "round";
-      ctx.miterLimit = 2;
+      ctx.lineWidth = Math.max(1.2, fontSize * 0.0065);
+      ctx.lineJoin = "miter";
+      ctx.miterLimit = 10;
       ctx.strokeText(text, 0, 0);
       ctx.restore();
     }
