@@ -7,7 +7,7 @@ import SpotifyProfile from "../components/music/SpotifyProfile.astro";
 import TopArtists from "../components/music/TopArtists.astro";
 import Playlists from "../components/music/Playlists.astro";
 import LargeUsernameSection from "../components/xevrion/LargeUsernameSection.astro";
-import { getSpotifyActivity, getTopArtists } from "../lib/spotify";
+import { getSpotifyActivity } from "../lib/spotify";
 import { GITHUB_USERNAME } from "../lib/github";
 
 Astro.response.headers.set(
@@ -15,10 +15,7 @@ Astro.response.headers.set(
   "public, s-maxage=60, stale-while-revalidate=300",
 );
 
-const [currentTrack, topArtists] = await Promise.all([
-  getSpotifyActivity(),
-  getTopArtists(6),
-]);
+const currentTrack = await getSpotifyActivity();
 ---
 
 <BaseLayout
@@ -70,7 +67,7 @@ const [currentTrack, topArtists] = await Promise.all([
       </section>
 
       <!-- Top Artists -->
-      <TopArtists artists={topArtists} />
+      <TopArtists />
 
       <!-- Playlists -->
       <Playlists />
