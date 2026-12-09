@@ -1,0 +1,366 @@
+---
+import type { MergedPR, OssRepoGroup, RecentCommit } from "../../lib/github";
+import { formatStarCount } from "../../lib/github";
+
+interface Props {
+  allExternalPRs: MergedPR[];
+  ossRepos: OssRepoGroup[];
+  recentCommits: RecentCommit[];
+  totalCommitsCount: number;
+}
+
+const { allExternalPRs, ossRepos, recentCommits, totalCommitsCount } =
+  Astro.props;
+
+function formatDiffCount(n: number): string {
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  return String(n);
+}
+
+function formatShortDate(iso: string): string {
+  const d = new Date(iso);
+  const mon = d.toLocaleDateString("en-US", { month: "short" });
+  const yr = String(d.getFullYear()).slice(-2);
+  return `${mon} '${yr}`;
+}
+
+function getDiffBlocks(
+  additions: number | null,
+  deletions: number | null,
+): ("add" | "del" | "neutral")[] {
+  if (additions === null || deletions === null) return [];
+  const total = additions + deletions;
+  if (total === 0)
+    return ["neutral", "neutral", "neutral", "neutral", "neutral"];
+  const addCount = Math.round((additions / total) * 5);
+  const delCount = Math.min(5 - addCount, Math.round((deletions / total) * 5));
+  const blocks: ("add" | "del" | "neutral")[] = [];
+  for (let i = 0; i < addCount; i++) blocks.push("add");
+  for (let i = 0; i < delCount; i++) blocks.push("del");
+  while (blocks.length < 5) blocks.push("neutral");
+  return blocks;
+}
+
+const topOwners = [...new Set(ossRepos.map((r) => r.owner))];
+const summaryOwners = topOwners.slice(0, 3);
+const moreCount = Math.max(0, topOwners.length - 3);
+const INITIAL_VISIBLE = 5;
+const initialShas = recentCommits.map((c) => c.sha);
+const hasMoreActivity =
+  recentCommits.length > INITIAL_VISIBLE ||
+  totalCommitsCount > recentCommits.length;
+---
+
+<section id="open-source" class="page section scroll-mt-8">
+  <div class="flex items-baseline gap-2 font-mono text-[13px]">
+    <h2 class="lowercase text-muted">Open source</h2>
+    <span class="text-subtle tabular-nums">
+      <span aria-hidden="true" class="me-2 opacity-60">/</span>
+      {allExternalPRs.length} merged
+      {
+        totalCommitsCount > 0 && (
+          <> · {totalCommitsCount.toLocaleString("en-US")} commits</>
+        )
+      }
+    </span>
+  </div>
+
+  {
+    ossRepos.length > 0 && (
+      <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div class="flex -space-x-1">
+          {ossRepos.slice(0, 10).map((repo) => (
+            <a
+              href={repo.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${repo.fullName}, ${formatStarCount(repo.stars)} stars`}
+              class="group relative block size-8 rounded-[10px] bg-surface ring-2 ring-background transition-[translate] duration-150 ease-(--ease-out) hover:z-10 hover:-translate-y-0.5 focus-visible:z-10 motion-reduce:hover:translate-y-0"
+            >
+              <img
+                src={repo.ownerAvatarUrl}
+                alt=""
+                width="32"
+                height="32"
+                loading="lazy"
+                class="size-full rounded-[10px] object-cover"
+              />
+              <span
+                aria-hidden="true"
+                class="pointer-events-none invisible absolute bottom-full left-0 mb-2 inline-flex origin-bottom-left translate-y-0.5 scale-[0.97] items-center gap-1 whitespace-nowrap rounded-[8px] bg-surface-2 px-2 py-1 font-mono text-[12px] text-foreground opacity-0 shadow-raised tabular-nums transition-[opacity,scale,translate,visibility] duration-100 ease-(--ease-out) group-hover:visible group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-hover:delay-[60ms] group-hover:duration-150 group-focus-visible:visible group-focus-visible:translate-y-0 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+              >
+                {repo.fullName}
+                {repo.stars > 0 && (
+                  <>
+                    {" · "}
+                    <svg
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      class="size-2.5 shrink-0 fill-[#e3b341]"
+                    >
+                      <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"></path>
+                    </svg>
+                    {formatStarCount(repo.stars)}
+                  </>
+                )}
+              </span>
+            </a>
+          ))}
+        </div>
+
+        <p class="text-[14px] text-muted">
+          Shipped into {summaryOwners.join(", ")}
+          {moreCount > 0 ? ` and ${moreCount} more` : ""}
+        </p>
+      </div>
+    )
+  }
+
+  {
+    recentCommits.length > 0 && (
+      <ul
+        id="oss-commits-list"
+        data-seen-shas={JSON.stringify(initialShas)}
+        data-total={totalCommitsCount}
+        class="mt-4 flex flex-col gap-1 rounded-[18px] bg-surface p-2"
+      >
+        {recentCommits.map((commit, idx) => {
+          const hidden = idx >= INITIAL_VISIBLE;
+          const blocks = getDiffBlocks(commit.additions, commit.deletions);
+          return (
+            <li class={hidden ? "oss-commit-extra hidden" : ""}>
+              <a
+                href={commit.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="group relative isolate flex items-center gap-3.5 rounded-[12px] px-3 py-2.5 transition-colors duration-150 hover:bg-surface-2"
+              >
+                <img
+                  src={commit.ownerAvatarUrl}
+                  alt=""
+                  width="32"
+                  height="32"
+                  loading="lazy"
+                  class="size-8 shrink-0 rounded-[8px] bg-surface-2 object-cover outline outline-1 -outline-offset-1 outline-foreground/10"
+                />
+
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[15px] leading-[1.45] text-foreground max-sm:line-clamp-2 sm:truncate">
+                    {commit.message}
+                  </span>
+                  <span class="mt-0.5 flex items-center gap-2 font-mono text-[12px] text-subtle">
+                    <span class="truncate">{commit.repoFullName}</span>
+                    {commit.additions !== null && commit.deletions !== null && (
+                      <>
+                        <span class="shrink-0 tabular-nums">
+                          <span class="text-[#3fb950]">
+                            +{formatDiffCount(commit.additions)}
+                          </span>{" "}
+                          <span class="text-[#f85149]">
+                            −{formatDiffCount(commit.deletions)}
+                          </span>
+                        </span>
+                        <span aria-hidden="true" class="hidden shrink-0 gap-px sm:flex">
+                          {blocks.map((b) => (
+                            <span
+                              class={`size-[8px] rounded-[1.5px] ${
+                                b === "add"
+                                  ? "bg-[#3fb950]"
+                                  : b === "del"
+                                    ? "bg-[#f85149]"
+                                    : "bg-foreground/15"
+                              }`}
+                            />
+                          ))}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                </span>
+
+                <span class="shrink-0 font-mono text-[12px] text-subtle tabular-nums transition-colors duration-150 group-hover:text-muted">
+                  {formatShortDate(commit.date)}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    )
+  }
+
+  {
+    hasMoreActivity && (
+      <div class="mt-3 flex items-center gap-4">
+        <button
+          id="oss-load-more-btn"
+          type="button"
+          class="press cursor-pointer rounded-md font-mono text-[13px] text-subtle transition-colors duration-150 hover:text-foreground disabled:cursor-wait disabled:opacity-50"
+        >
+          Load more
+        </button>
+        <button
+          id="oss-show-less-btn"
+          type="button"
+          class="press hidden cursor-pointer rounded-md font-mono text-[13px] text-subtle transition-colors duration-150 hover:text-foreground"
+        >
+          Show less
+        </button>
+      </div>
+    )
+  }
+</section>
+
+<script is:inline>
+  (function () {
+    const list = document.getElementById("oss-commits-list");
+    const loadBtn = document.getElementById("oss-load-more-btn");
+    const lessBtn = document.getElementById("oss-show-less-btn");
+    if (!list || !loadBtn) return;
+
+    const INITIAL_VISIBLE = 5;
+    const seenShas = new Set(
+      JSON.parse(list.getAttribute("data-seen-shas") || "[]"),
+    );
+    let nextPage = 2;
+    let loading = false;
+    let hasMoreRemote = true;
+
+    function formatShortDate(iso) {
+      const d = new Date(iso);
+      const mon = d.toLocaleDateString("en-US", { month: "short" });
+      const yr = String(d.getFullYear()).slice(-2);
+      return `${mon} '${yr}`;
+    }
+
+    function formatDiff(n) {
+      return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(n);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function buildDiffBlocksHtml(add, del) {
+      const total = add + del;
+      let addCount = 0;
+      let delCount = 0;
+      if (total > 0) {
+        addCount = Math.round((add / total) * 5);
+        delCount = Math.min(5 - addCount, Math.round((del / total) * 5));
+      }
+      const cls = [];
+      for (let i = 0; i < addCount; i++) cls.push("bg-[#3fb950]");
+      for (let i = 0; i < delCount; i++) cls.push("bg-[#f85149]");
+      while (cls.length < 5) cls.push("bg-foreground/15");
+      return `<span aria-hidden="true" class="hidden shrink-0 gap-px sm:flex">${cls.map((c) => `<span class="size-[8px] rounded-[1.5px] ${c}"></span>`).join("")}</span>`;
+    }
+
+    function safeHttpUrl(raw) {
+      try {
+        const u = new URL(String(raw || ""));
+        return u.protocol === "https:" || u.protocol === "http:" ? u.href : "#";
+      } catch {
+        return "#";
+      }
+    }
+
+    function buildCommitLi(c) {
+      const li = document.createElement("li");
+      li.className = "oss-commit-extra";
+      const diffHtml =
+        typeof c.additions === "number" && typeof c.deletions === "number"
+          ? `<span class="shrink-0 tabular-nums"><span class="text-[#3fb950]">+${formatDiff(c.additions)}</span> <span class="text-[#f85149]">−${formatDiff(c.deletions)}</span></span>${buildDiffBlocksHtml(c.additions, c.deletions)}`
+          : "";
+      const href = escapeHtml(safeHttpUrl(c.url));
+      const avatar = escapeHtml(safeHttpUrl(c.ownerAvatarUrl));
+      li.innerHTML = `
+        <a href="${href}" target="_blank" rel="noopener noreferrer" class="group relative isolate flex items-center gap-3.5 rounded-[12px] px-3 py-2.5 transition-colors duration-150 hover:bg-surface-2">
+          <img src="${avatar}" alt="" width="32" height="32" loading="lazy" class="size-8 shrink-0 rounded-[8px] bg-surface-2 object-cover outline outline-1 -outline-offset-1 outline-foreground/10" />
+          <span class="min-w-0 flex-1">
+            <span class="block text-[15px] leading-[1.45] text-foreground max-sm:line-clamp-2 sm:truncate">${escapeHtml(c.message)}</span>
+            <span class="mt-0.5 flex items-center gap-2 font-mono text-[12px] text-subtle">
+              <span class="truncate">${escapeHtml(c.repoFullName)}</span>
+              ${diffHtml}
+            </span>
+          </span>
+          <span class="shrink-0 font-mono text-[12px] text-subtle tabular-nums transition-colors duration-150 group-hover:text-muted">${formatShortDate(c.date)}</span>
+        </a>
+      `;
+      return li;
+    }
+
+    function syncControls() {
+      const allItems = Array.from(list.children);
+      const visibleCount = allItems.filter(
+        (el) => !el.classList.contains("hidden"),
+      ).length;
+      const hiddenCount = allItems.length - visibleCount;
+
+      if (lessBtn) {
+        lessBtn.classList.toggle("hidden", visibleCount <= INITIAL_VISIBLE);
+      }
+      loadBtn.classList.toggle("hidden", hiddenCount === 0 && !hasMoreRemote);
+    }
+
+    if (lessBtn) {
+      lessBtn.addEventListener("click", () => {
+        const allItems = Array.from(list.children);
+        allItems.forEach((el, idx) => {
+          if (idx >= INITIAL_VISIBLE) el.classList.add("hidden");
+        });
+        syncControls();
+      });
+    }
+
+    loadBtn.addEventListener("click", async () => {
+      if (loading) return;
+
+      // Reveal up to 10 already-fetched hidden items first before hitting the API
+      const hiddenItems = Array.from(list.children).filter((el) =>
+        el.classList.contains("hidden"),
+      );
+      if (hiddenItems.length > 0) {
+        hiddenItems.slice(0, 10).forEach((el) => el.classList.remove("hidden"));
+        syncControls();
+        return;
+      }
+
+      if (!hasMoreRemote) {
+        syncControls();
+        return;
+      }
+
+      loading = true;
+      loadBtn.disabled = true;
+      loadBtn.textContent = "Loading...";
+
+      try {
+        const res = await fetch(`/api/github-commits?page=${nextPage}&per_page=10`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const incoming = Array.isArray(data.commits) ? data.commits : [];
+
+        for (const c of incoming) {
+          if (seenShas.has(c.sha)) continue;
+          seenShas.add(c.sha);
+          list.appendChild(buildCommitLi(c));
+        }
+
+        nextPage += 1;
+        hasMoreRemote = Boolean(data.hasMore) && incoming.length > 0;
+        loadBtn.textContent = "Load more";
+      } catch {
+        loadBtn.textContent = "Retry loading more";
+      } finally {
+        loading = false;
+        loadBtn.disabled = false;
+        syncControls();
+      }
+    });
+  })();
+</script>

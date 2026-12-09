@@ -1,0 +1,163 @@
+---
+import type { OssRepoGroup } from "../../lib/github";
+import { formatStarCount } from "../../lib/github";
+
+interface Props {
+  workRepos: OssRepoGroup[];
+}
+
+const { workRepos } = Astro.props;
+
+const totalPRs = workRepos.reduce((sum, r) => sum + r.prs.length, 0);
+const earliestYear = workRepos.reduce((min, r) => {
+  const yr = new Date(r.earliestMergedAt).getFullYear();
+  return yr < min ? yr : min;
+}, new Date().getFullYear());
+const dateRange = `${Math.min(earliestYear, 2025)} – Present`;
+const hoverMeta = `${totalPRs} ${totalPRs === 1 ? "PR" : "PRs"} · ${workRepos.length} ${workRepos.length === 1 ? "repo" : "repos"}`;
+---
+
+<section id="experience" class="page section scroll-mt-8">
+  <div class="flex items-baseline gap-2 font-mono text-[13px]">
+    <h2 class="lowercase text-muted">Work</h2>
+    <span class="text-subtle tabular-nums">
+      <span aria-hidden="true" class="me-2 opacity-60">/</span>01
+    </span>
+  </div>
+
+  <ul class="mt-2 flex flex-col">
+    <li data-accordion-item>
+      <button
+        type="button"
+        aria-expanded="false"
+        aria-controls="role-open-source"
+        class="work-accordion-btn group flex w-full cursor-pointer items-center gap-3.5 py-3.5 text-left"
+      >
+        <span class="relative size-10 shrink-0">
+          <span class="grid size-full place-items-center overflow-hidden rounded-lg bg-foreground text-background outline outline-1 -outline-offset-1 outline-foreground/10">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              class="size-6"
+            >
+              <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path>
+            </svg>
+          </span>
+        </span>
+
+        <span class="min-w-0 flex-1">
+          <span class="block text-[16px] font-medium text-foreground sm:truncate">
+            Open Source
+          </span>
+          <span class="block text-[14px] text-muted sm:truncate">
+            Contributor
+            <span class="text-subtle sm:hidden"> · {dateRange}</span>
+          </span>
+        </span>
+
+        <span class="hidden shrink-0 grid-cols-1 text-right text-[14px] text-subtle tabular-nums sm:grid">
+          <span class="col-start-1 row-start-1 transition-opacity duration-150 ease-(--ease-out) group-hover:opacity-0 group-focus-visible:opacity-0">
+            {dateRange}
+          </span>
+          <span
+            aria-hidden="true"
+            class="col-start-1 row-start-1 text-muted opacity-0 transition-opacity duration-150 ease-(--ease-out) group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            {hoverMeta}
+          </span>
+        </span>
+
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          class="work-chevron size-4 shrink-0 text-subtle transition-[rotate,color] duration-200 ease-(--ease-out) group-hover:text-foreground"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 6l4 4 4-4"></path>
+        </svg>
+      </button>
+
+      <div id="role-open-source" class="work-accordion-panel hidden overflow-hidden">
+        <div class="pb-5 pl-[54px]">
+          {
+            workRepos.length === 0 ? (
+              <p class="text-[15px] leading-[1.65] text-muted">
+                Contributing to open source projects across systems, tooling, and developer infrastructure.
+              </p>
+            ) : (
+              <>
+                <ul class="flex flex-col gap-2.5 text-[15px] leading-[1.65] text-muted">
+                  {workRepos.map((repo) => (
+                    <li class="text-pretty">
+                      Shipped{" "}
+                      {repo.prs.length === 1 ? (
+                        <a
+                          href={repo.prs[0].url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="link"
+                        >
+                          {repo.prs[0].title}
+                        </a>
+                      ) : (
+                        `${repo.prs.length} merged PRs`
+                      )}{" "}
+                      to{" "}
+                      <a
+                        href={repo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="link"
+                      >
+                        {repo.fullName}
+                      </a>{" "}
+                      <span class="font-mono text-[12px] text-subtle">
+                        ({formatStarCount(repo.stars)}★{repo.language ? ` · ${repo.language}` : ""})
+                      </span>
+                      .
+                    </li>
+                  ))}
+                </ul>
+
+                <div class="mt-3.5 flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
+                  {workRepos.map((repo) => (
+                    <a
+                      href={repo.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="link"
+                    >
+                      {repo.fullName}
+                    </a>
+                  ))}
+                </div>
+              </>
+            )
+          }
+        </div>
+      </div>
+    </li>
+  </ul>
+</section>
+
+<script is:inline>
+  (function () {
+    const buttons = document.querySelectorAll(".work-accordion-btn");
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const panelId = btn.getAttribute("aria-controls");
+        const panel = panelId ? document.getElementById(panelId) : null;
+        const chevron = btn.querySelector(".work-chevron");
+        const isExpanded = btn.getAttribute("aria-expanded") === "true";
+        btn.setAttribute("aria-expanded", String(!isExpanded));
+        if (panel) panel.classList.toggle("hidden", isExpanded);
+        if (chevron) chevron.classList.toggle("rotate-180", !isExpanded);
+      });
+    });
+  })();
+</script>
