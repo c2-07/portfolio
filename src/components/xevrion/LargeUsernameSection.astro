@@ -4,21 +4,26 @@ interface Props {
   wordmark?: string;
 }
 
-const { username, wordmark = "GOURAV" } = Astro.props;
+const { username, wordmark = "C2-07" } = Astro.props;
 ---
 
 <footer
   id="giant-username-section"
   aria-label={username}
-  class="relative z-40 mt-24 w-full overflow-x-clip bg-background select-none sm:mt-32"
+  class="relative z-40 mt-6 w-full overflow-x-clip bg-background select-none sm:mt-8"
 >
   <div
     aria-hidden="true"
-    class="pointer-events-none absolute inset-x-0 -top-12 h-12"
-    style="background:linear-gradient(to top, var(--background), transparent)"
+    class="pointer-events-none absolute -top-24 left-0 hidden h-24 xl:block"
+    style="width:calc(50% - 378px);background:linear-gradient(to top, var(--background) 15%, transparent 100%)"
+  ></div>
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute -top-24 right-0 hidden h-24 xl:block"
+    style="width:calc(50% - 378px);background:linear-gradient(to top, var(--background) 15%, transparent 100%)"
   ></div>
   <div class="page">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-7 pb-2 font-mono text-[12px] text-subtle sm:pt-10 sm:pb-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-3 pb-8 font-mono text-[12px] text-subtle sm:pt-4 sm:pb-12">
       <div class="flex items-center gap-1.5">
         <span>made by</span>
         <a
@@ -86,7 +91,7 @@ const { username, wordmark = "GOURAV" } = Astro.props;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const text = (canvas.getAttribute("data-username") || "GOURAV").toUpperCase();
+    const text = (canvas.getAttribute("data-username") || "C2 - 07").toUpperCase();
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let rafId = 0;
 
@@ -145,14 +150,14 @@ const { username, wordmark = "GOURAV" } = Astro.props;
 
       if ("letterSpacing" in ctx) ctx.letterSpacing = "-0.045em";
       ctx.font = `800 ${fontSize}px ${fontFamily}`;
-      ctx.textAlign = "center";
+      ctx.textAlign = "left";
       ctx.textBaseline = "middle";
 
-      const centerX =
-        w / 2 +
-        ((metrics.actualBoundingBoxLeft || 0) -
-          (metrics.actualBoundingBoxRight || 0)) /
-          2;
+      const liveMetrics = ctx.measureText(text);
+      const inkLeft = liveMetrics.actualBoundingBoxLeft || 0;
+      const inkRight = liveMetrics.actualBoundingBoxRight || liveMetrics.width;
+      const inkW = inkLeft + inkRight;
+      const drawX = -inkW / 2 + inkLeft;
 
       const p = getScrollProgress();
       const eased = 1 - Math.pow(1 - p, 2);
@@ -163,7 +168,7 @@ const { username, wordmark = "GOURAV" } = Astro.props;
       const baseY = h - capH * 0.4 + parallaxY;
 
       ctx.save();
-      ctx.translate(centerX, baseY);
+      ctx.translate(w / 2, baseY);
       ctx.scale(scale, scale);
 
       const halfH = capH * 0.5;
@@ -180,7 +185,7 @@ const { username, wordmark = "GOURAV" } = Astro.props;
       ctx.lineWidth = Math.max(1.2, fontSize * 0.0065);
       ctx.lineJoin = "miter";
       ctx.miterLimit = 10;
-      ctx.strokeText(text, 0, 0);
+      ctx.strokeText(text, drawX, 0);
       ctx.restore();
     }
 
