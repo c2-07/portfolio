@@ -3,6 +3,7 @@ export const prerender = false;
 
 import BaseLayout from "../layouts/BaseLayout.astro";
 import LargeUsernameSection from "../components/xevrion/LargeUsernameSection.astro";
+import LangIcon from "../components/xevrion/LangIcon.astro";
 import {
   getGitHubPortfolioData,
   fetchAllPublicRepos,
@@ -14,20 +15,36 @@ Astro.response.headers.set(
   "public, s-maxage=300, stale-while-revalidate=3600",
 );
 
-const [github, allRepos] = await Promise.all([
+const EXCLUDED_PROJECT_REPOS = new Set([
+  "dotfiles",
+  "c2-07",
+  "unified-material-master",
+  "nix-templates",
+  "nanofetch",
+]);
+
+const [github, allReposRaw] = await Promise.all([
   getGitHubPortfolioData(),
   fetchAllPublicRepos(),
 ]);
 
+const allRepos = allReposRaw.filter(
+  (r) => !EXCLUDED_PROJECT_REPOS.has(r.name.toLowerCase()),
+);
+
+const pinnedVisible = github.pinnedRepos.filter(
+  (r) => !EXCLUDED_PROJECT_REPOS.has(r.name.toLowerCase()),
+);
+
 const pinnedNames = new Set(
-  github.pinnedRepos.map((r) => r.name.toLowerCase()),
+  pinnedVisible.map((r) => r.name.toLowerCase()),
 );
 const repoByName = new Map(
   allRepos.map((r) => [r.name.toLowerCase(), r]),
 );
 
 // Enrich pinned repos with homepage & topics from allRepos when available
-const featuredProjects = github.pinnedRepos.map((p) => {
+const featuredProjects = pinnedVisible.map((p) => {
   const full = repoByName.get(p.name.toLowerCase());
   return {
     ...p,
@@ -39,6 +56,66 @@ const featuredProjects = github.pinnedRepos.map((p) => {
 
 const otherRepos = allRepos.filter(
   (r) => !pinnedNames.has(r.name.toLowerCase()),
+);
+
+// Build language breakdown across all unique public repos
+const uniqueReposMap = new Map<string, { language: string | null; languageColor: string }>();
+for (const r of featuredProjects) {
+  uniqueReposMap.set(r.fullName.toLowerCase(), {
+    language: r.language,
+    languageColor: r.languageColor,
+  });
+}
+for (const r of otherRepos) {
+  const key = r.fullName.toLowerCase();
+  if (!uniqueReposMap.has(key)) {
+    uniqueReposMap.set(key, {
+      language: r.language,
+      languageColor: r.languageColor,
+    });
+  }
+}
+
+const langCounts = new Map<string, { name: string; color: string; count: number }>();
+for (const r of uniqueReposMap.values()) {
+  if (!r.language) continue;
+  const existing = langCounts.get(r.language);
+  if (existing) {
+    existing.count += 1;
+  } else {
+    langCounts.set(r.language, {
+      name: r.language,
+      color: r.languageColor,
+      count: 1,
+    });
+  }
+}
+
+const totalWithLang = Array.from(langCounts.values()).reduce((s, l) => s + l.count, 0);
+const languageBreakdown = Array.from(langCounts.values())
+  .sort((a, b) => b.count - a.count)
+  .map((item) => ({
+    ...item,
+    percent: totalWithLang > 0 ? Math.round((item.count / totalWithLang) * 1000) / 10 : 0,
+  }));
+
+// Filter languages available in the "More" grid
+const moreLangCounts = new Map<string, { name: string; color: string; count: number }>();
+for (const r of otherRepos) {
+  if (!r.language) continue;
+  const existing = moreLangCounts.get(r.language);
+  if (existing) {
+    existing.count += 1;
+  } else {
+    moreLangCounts.set(r.language, {
+      name: r.language,
+      color: r.languageColor,
+      count: 1,
+    });
+  }
+}
+const moreLanguages = Array.from(moreLangCounts.values()).sort(
+  (a, b) => b.count - a.count,
 );
 
 const featuredCount = String(featuredProjects.length).padStart(2, "0");
@@ -53,235 +130,136 @@ const otherCount = String(otherRepos.length).padStart(2, "0");
 >
   <main class="flex flex-1 flex-col pb-4">
     <header class="page flex flex-col gap-2 pt-12 pb-6 sm:pt-16">
-      <h1 class="text-[28px] font-semibold leading-[1.2] tracking-[-0.025em] text-foreground sm:text-[32px]">
+      <h1
+        style="--ed:0ms"
+        class="proj-enter text-[28px] font-semibold leading-[1.2] tracking-[-0.025em] text-foreground sm:text-[32px]"
+      >
         Projects
       </h1>
-      <p class="max-w-[56ch] text-[16px] leading-[1.6] text-muted text-pretty">
+      <p
+        style="--ed:70ms"
+        class="proj-enter max-w-[56ch] text-[16px] leading-[1.6] text-muted text-pretty"
+      >
         What I'm building now, pinned projects, and everything else I've shipped on GitHub.
       </p>
+
+      {
+        languageBreakdown.length > 0 && (
+          <div
+            style="--ed:140ms"
+            class="proj-enter mt-5 flex flex-col gap-2.5 rounded-[14px] border border-border/70 bg-surface/50 px-4 py-3.5"
+          >
+            <div class="flex items-center justify-between font-mono text-[11px] text-subtle">
+              <span>language breakdown</span>
+              <span class="tabular-nums">{uniqueReposMap.size} repos</span>
+            </div>
+
+            <div
+              class="flex h-2 w-full overflow-hidden rounded-full bg-surface-2 gap-[2px]"
+              role="img"
+              aria-label="GitHub repository language breakdown"
+            >
+              {languageBreakdown.map((lang, idx) => (
+                <button
+                  type="button"
+                  data-lang-bar-btn={lang.name}
+                  title={`${lang.name} · ${lang.percent}% (${lang.count})`}
+                  style={`width:${Math.max(lang.percent, 2)}%;background-color:${lang.color};--seg-i:${idx};`}
+                  class="lang-bar-seg h-full cursor-pointer first:rounded-l-full last:rounded-r-full transition-[opacity,filter] duration-150 hover:brightness-115 focus-visible:outline-1 focus-visible:outline-foreground"
+                />
+              ))}
+            </div>
+
+            <ul class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 font-mono text-[11.5px] text-muted">
+              {languageBreakdown.slice(0, 7).map((lang) => (
+                <li>
+                  <button
+                    type="button"
+                    data-lang-bar-btn={lang.name}
+                    class="inline-flex cursor-pointer items-center gap-1.5 transition-colors duration-150 hover:text-foreground"
+                  >
+                    <span
+                      class="size-2 shrink-0 rounded-full"
+                      style={`background-color:${lang.color}`}
+                    />
+                    <span>{lang.name}</span>
+                    <span class="text-subtle tabular-nums">{lang.percent}%</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
     </header>
 
     <div class="flex flex-col gap-16 pt-6">
       <!-- Featured / Pinned Projects -->
       <section id="pinned" class="page section scroll-mt-8">
-        <div class="flex items-baseline gap-2 font-mono text-[13px]">
+        <div style="--ed:210ms" class="proj-enter flex items-baseline gap-2 font-mono text-[13px]">
           <h2 class="lowercase text-muted">Pinned</h2>
           <span class="text-subtle tabular-nums">
             <span aria-hidden="true" class="me-2 opacity-60">/</span>{featuredCount}
           </span>
         </div>
 
-        <ul class="mt-4 flex flex-col gap-3">
+        <ul class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {
-            featuredProjects.map((repo) => {
-              const monogram = repo.name.slice(0, 2).toLowerCase();
-              const pills = [
-                ...(repo.language ? [repo.language] : []),
-                ...repo.topics.filter(
+            featuredProjects.map((repo, idx) => {
+              const pills = repo.topics
+                .filter(
                   (t) => t.toLowerCase() !== (repo.language || "").toLowerCase(),
-                ),
-              ].slice(0, 5);
+                )
+                .slice(0, 4);
 
               return (
-                <li>
+                <li
+                  class="proj-card-enter"
+                  style={`--ed:${260 + idx * 75}ms`}
+                >
                   <article
                     style={`--accent:${repo.languageColor}`}
-                    class="group relative isolate flex flex-col gap-4 overflow-hidden rounded-[20px] bg-surface p-5 transition-[scale] duration-150 ease-(--ease-out) sm:p-6"
+                    class="spotlight-card group relative isolate flex h-full flex-col justify-between gap-4 overflow-hidden rounded-[16px] border border-border bg-surface/70 p-5 transition-[border-color,background-color,transform] duration-200 ease-(--ease-out) hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-2/70"
                   >
-                    <span aria-hidden="true" class="accent-wash" />
+                    <span
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-x-0 top-0 h-px opacity-40 transition-opacity duration-200 group-hover:opacity-100"
+                      style={`background:linear-gradient(90deg, transparent, ${repo.languageColor}, transparent)`}
+                    />
 
-                    <div class="flex items-center justify-between gap-x-4">
-                      <span
-                        aria-hidden="true"
-                        class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[color-mix(in_oklab,var(--accent)_14%,var(--background))] font-mono text-[14px] font-medium text-foreground transition-[rotate,scale] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-rotate-6 group-hover:scale-105 group-hover:duration-200 group-hover:ease-(--ease-out) motion-reduce:transition-none"
-                      >
-                        <span style={`color:color-mix(in oklab, ${repo.languageColor} 85%, var(--foreground))`}>
-                          {monogram}
-                        </span>
-                      </span>
-
-                      <span class="flex min-w-0 items-center gap-3 text-[13px]">
-                        {repo.stars > 0 && (
-                          <span class="inline-flex shrink-0 items-center gap-1 text-subtle tabular-nums">
-                            <svg
-                              viewBox="0 0 16 16"
-                              aria-hidden="true"
-                              class="size-3.5 shrink-0 fill-[#e3b341]"
-                            >
-                              <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"></path>
-                            </svg>
-                            {formatStarCount(repo.stars)}
-                          </span>
-                        )}
-
-                        {repo.homepageUrl && (
-                          <a
-                            href={repo.homepageUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="press group/out inline-flex items-center gap-1 rounded-md text-subtle transition-colors duration-150 hover:text-foreground"
-                          >
-                            Site
-                            <svg
-                              viewBox="0 0 16 16"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="1.5"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              aria-hidden="true"
-                              class="size-3 transition-transform duration-150 group-hover/out:-translate-y-px group-hover/out:translate-x-px"
-                            >
-                              <path d="M5 11 11 5M6 5h5v5"></path>
-                            </svg>
-                          </a>
-                        )}
-
-                        <a
-                          href={`https://github.com/${repo.fullName}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="press group/out inline-flex items-center gap-1 rounded-md text-subtle transition-colors duration-150 hover:text-foreground"
-                        >
-                          GitHub
+                    <div class="flex flex-col gap-2.5">
+                      <div class="flex items-center justify-between gap-3">
+                        <span class="flex min-w-0 items-center gap-2.5">
                           <svg
                             viewBox="0 0 16 16"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.5"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
+                            fill="currentColor"
                             aria-hidden="true"
-                            class="size-3 transition-transform duration-150 group-hover/out:-translate-y-px group-hover/out:translate-x-px"
+                            class="size-4 shrink-0 opacity-80 transition-opacity duration-150 group-hover:opacity-100"
+                            style={`color:${repo.languageColor}`}
                           >
-                            <path d="M5 11 11 5M6 5h5v5"></path>
+                            <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"></path>
                           </svg>
-                        </a>
-                      </span>
-                    </div>
-
-                    <div class="flex flex-col gap-1.5">
-                      <h3 class="text-[17px] font-medium text-foreground">
-                        <a
-                          href={`https://github.com/${repo.fullName}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="underline decoration-transparent decoration-1 underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-border-strong"
-                        >
-                          {repo.name}
-                        </a>
-                      </h3>
-                      <p class="text-[15px] leading-[1.6] text-muted text-pretty">
-                        {repo.description}
-                      </p>
-                    </div>
-
-                    {pills.length > 0 && (
-                      <ul class="flex flex-wrap gap-1.5">
-                        {pills.map((pill) => (
-                          <li class="rounded-full bg-background/70 px-2.5 py-0.5 font-mono text-[12px] text-muted">
-                            {pill}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </article>
-                </li>
-              );
-            })
-          }
-        </ul>
-      </section>
-
-      <!-- All Other Public Repositories -->
-      {
-        otherRepos.length > 0 && (
-          <section id="more" class="page section scroll-mt-8">
-            <div class="flex items-baseline gap-2 font-mono text-[13px]">
-              <h2 class="lowercase text-muted">More</h2>
-              <span class="text-subtle tabular-nums">
-                <span aria-hidden="true" class="me-2 opacity-60">/</span>{otherCount}
-              </span>
-            </div>
-
-            <ul class="mt-4 flex flex-col rounded-[18px] bg-surface p-1.5">
-              {otherRepos.map((repo) => {
-                const monogram = repo.name.slice(0, 2).toLowerCase();
-                return (
-                  <li>
-                    <div class="group relative isolate flex gap-3.5 rounded-[12px] px-3 py-3 transition-colors duration-150 hover:bg-surface-2">
-                      <span
-                        aria-hidden="true"
-                        style={`--accent:${repo.languageColor}`}
-                        class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-background font-mono text-[13px] font-medium transition-[rotate,scale] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-rotate-6 group-hover:scale-105 group-hover:duration-200 group-hover:ease-(--ease-out) motion-reduce:transition-none"
-                      >
-                        <span style={`color:color-mix(in oklab, ${repo.languageColor} 85%, var(--foreground))`}>
-                          {monogram}
-                        </span>
-                      </span>
-
-                      <div class="min-w-0 flex-1">
-                        <div class="flex items-baseline justify-between gap-4">
-                          <span class="flex min-w-0 items-baseline gap-2.5">
+                          <h3 class="truncate text-[16px] font-medium tracking-[-0.01em] text-foreground">
                             <a
-                              href={repo.url}
+                              href={`https://github.com/${repo.fullName}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              class="truncate text-[16px] font-medium text-foreground underline decoration-transparent decoration-1 underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-border-strong"
+                              class="underline decoration-transparent decoration-1 underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-border-strong"
                             >
                               {repo.name}
                             </a>
-                            {repo.language && (
-                              <span class="hidden shrink-0 font-mono text-[12px] text-subtle sm:inline">
-                                {repo.language}
-                              </span>
-                            )}
-                          </span>
+                          </h3>
+                        </span>
 
-                          <span class="flex shrink-0 items-baseline gap-3 text-[13px]">
-                            {repo.stars > 0 && (
-                              <span class="inline-flex items-center gap-1 text-subtle tabular-nums">
-                                <svg
-                                  viewBox="0 0 16 16"
-                                  aria-hidden="true"
-                                  class="size-3 shrink-0 fill-[#e3b341]"
-                                >
-                                  <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"></path>
-                                </svg>
-                                {formatStarCount(repo.stars)}
-                              </span>
-                            )}
-
-                            {repo.homepageUrl && (
-                              <a
-                                href={repo.homepageUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="press group/out inline-flex items-center gap-1 rounded-md text-subtle transition-colors duration-150 hover:text-foreground"
-                              >
-                                Site
-                                <svg
-                                  viewBox="0 0 16 16"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  stroke-width="1.5"
-                                  stroke-linecap="round"
-                                  stroke-linejoin="round"
-                                  aria-hidden="true"
-                                  class="size-3 transition-transform duration-150 group-hover/out:-translate-y-px group-hover/out:translate-x-px"
-                                >
-                                  <path d="M5 11 11 5M6 5h5v5"></path>
-                                </svg>
-                              </a>
-                            )}
-
+                        <span class="flex shrink-0 items-center gap-2.5 text-[12px]">
+                          {repo.homepageUrl && (
                             <a
-                              href={repo.url}
+                              href={repo.homepageUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              class="press group/out inline-flex items-center gap-1 rounded-md text-subtle transition-colors duration-150 hover:text-foreground"
+                              class="press group/out inline-flex items-center gap-0.5 rounded-md font-mono text-subtle transition-colors duration-150 hover:text-foreground"
                             >
-                              GitHub
+                              Site
                               <svg
                                 viewBox="0 0 16 16"
                                 fill="none"
@@ -295,18 +273,316 @@ const otherCount = String(otherRepos.length).padStart(2, "0");
                                 <path d="M5 11 11 5M6 5h5v5"></path>
                               </svg>
                             </a>
-                          </span>
-                        </div>
+                          )}
 
-                        <p class="mt-1 text-[14px] leading-[1.55] text-muted text-pretty">
-                          {repo.description}
-                        </p>
+                          <a
+                            href={`https://github.com/${repo.fullName}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${repo.name} on GitHub`}
+                            class="press group/out inline-flex items-center text-subtle transition-colors duration-150 hover:text-foreground"
+                          >
+                            <svg
+                              viewBox="0 0 16 16"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.5"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                              class="size-3.5 transition-transform duration-150 group-hover/out:-translate-y-0.5 group-hover/out:translate-x-0.5"
+                            >
+                              <path d="M5 11 11 5M6 5h5v5"></path>
+                            </svg>
+                          </a>
+                        </span>
                       </div>
+
+                      <p class="line-clamp-2 text-[14px] leading-[1.6] text-muted text-pretty">
+                        {repo.description}
+                      </p>
+
+                      {pills.length > 0 && (
+                        <ul class="mt-0.5 flex flex-wrap gap-1.5">
+                          {pills.map((pill) => (
+                            <li class="rounded-full border border-border/70 bg-background/60 px-2 py-0.5 font-mono text-[11px] text-subtle">
+                              {pill}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                  </li>
-                );
-              })}
+
+                    <div class="flex items-center justify-between gap-2 border-t border-border/60 pt-3 font-mono text-[12px] text-subtle">
+                      {repo.language ? (
+                        <span class="inline-flex items-center gap-1.5">
+                          <span
+                            class="size-2 rounded-full"
+                            style={`background-color:${repo.languageColor}`}
+                          />
+                          {repo.language}
+                        </span>
+                      ) : (
+                        <span>repository</span>
+                      )}
+
+                      {repo.stars > 0 ? (
+                        <span class="inline-flex items-center gap-1 tabular-nums">
+                          <svg
+                            viewBox="0 0 16 16"
+                            aria-hidden="true"
+                            class="size-3 shrink-0 fill-[#e3b341]"
+                          >
+                            <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"></path>
+                          </svg>
+                          {formatStarCount(repo.stars)}
+                        </span>
+                      ) : (
+                        <span class="truncate opacity-60 transition-opacity duration-150 group-hover:opacity-100">
+                          {repo.fullName}
+                        </span>
+                      )}
+                    </div>
+                  </article>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </section>
+
+      <!-- All Other Public Repositories -->
+      {
+        otherRepos.length > 0 && (
+          <section id="more" class="page section scroll-mt-8">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 font-mono text-[13px]">
+              <div class="flex items-baseline gap-2">
+                <h2 class="lowercase text-muted">More</h2>
+                <span id="more-count" class="text-subtle tabular-nums">
+                  <span aria-hidden="true" class="me-2 opacity-60">/</span>{otherCount}
+                </span>
+              </div>
+              <span
+                id="more-filter-status"
+                class="hidden text-[11.5px] text-subtle tabular-nums"
+              ></span>
+            </div>
+
+            <!-- Search & Language Filter Bar -->
+            <div class="mt-4 flex flex-col gap-3">
+              <div class="relative">
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  class="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-subtle"
+                >
+                  <circle cx="7" cy="7" r="4.5"></circle>
+                  <path d="M10.5 10.5 14 14"></path>
+                </svg>
+                <input
+                  id="projects-search"
+                  type="search"
+                  placeholder="Search repositories by name, description, or language…"
+                  autocomplete="off"
+                  spellcheck="false"
+                  class="h-9 w-full rounded-[10px] border border-border bg-surface/60 pr-14 pl-9 font-mono text-[12.5px] text-foreground placeholder:text-subtle/75 transition-[border-color,background-color] duration-150 focus:border-border-strong focus:bg-surface focus:outline-none"
+                />
+                <kbd
+                  aria-hidden="true"
+                  class="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-border bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-subtle sm:inline-block"
+                >
+                  /
+                </kbd>
+              </div>
+
+              {moreLanguages.length > 0 && (
+                <div
+                  id="projects-lang-chips"
+                  class="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label="Filter repositories by language"
+                >
+                  <button
+                    type="button"
+                    data-lang-chip="all"
+                    aria-pressed="true"
+                    class="lang-chip active inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-foreground px-3 font-mono text-[11.5px] text-background transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.96]"
+                  >
+                    All
+                    <span class="opacity-65 tabular-nums">{otherRepos.length}</span>
+                  </button>
+                  {moreLanguages.map((lang) => (
+                    <button
+                      type="button"
+                      data-lang-chip={lang.name}
+                      aria-label={`Filter by ${lang.name} (${lang.count})`}
+                      title={lang.name}
+                      aria-pressed="false"
+                      style={`--chip-color:${lang.color}`}
+                      class="lang-chip group inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface/60 px-2.5 font-mono text-[11.5px] text-muted transition-[background-color,color,border-color,transform] duration-150 hover:border-border-strong hover:text-foreground active:scale-[0.96]"
+                    >
+                      <LangIcon
+                        language={lang.name}
+                        color={lang.color}
+                        class="size-[15px] shrink-0 transition-transform duration-150 group-hover:scale-110"
+                      />
+                      <span class="chip-count text-subtle tabular-nums transition-colors duration-150 group-hover:text-foreground">
+                        {lang.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <ul id="more-repos-grid" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {otherRepos.map((repo) => (
+                <li
+                  data-reveal
+                  data-repo-card
+                  data-name={repo.name.toLowerCase()}
+                  data-desc={(repo.description || "").toLowerCase()}
+                  data-lang={(repo.language || "").toLowerCase()}
+                >
+                  <article
+                    style={`--accent:${repo.languageColor}`}
+                    class="spotlight-card group relative isolate flex h-full flex-col justify-between gap-4 overflow-hidden rounded-[16px] border border-border bg-surface/70 p-5 transition-[border-color,background-color,transform] duration-200 ease-(--ease-out) hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-2/70"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-x-0 top-0 h-px opacity-40 transition-opacity duration-200 group-hover:opacity-100"
+                      style={`background:linear-gradient(90deg, transparent, ${repo.languageColor}, transparent)`}
+                    />
+
+                    <div class="flex flex-col gap-2.5">
+                      <div class="flex items-center justify-between gap-3">
+                        <span class="flex min-w-0 items-center gap-2.5">
+                          <svg
+                            viewBox="0 0 16 16"
+                            fill="currentColor"
+                            aria-hidden="true"
+                            class="size-4 shrink-0 opacity-80 transition-opacity duration-150 group-hover:opacity-100"
+                            style={`color:${repo.languageColor}`}
+                          >
+                            <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"></path>
+                          </svg>
+                          <a
+                            href={repo.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="truncate text-[16px] font-medium tracking-[-0.01em] text-foreground underline decoration-transparent decoration-1 underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-border-strong"
+                          >
+                            {repo.name}
+                          </a>
+                        </span>
+
+                        <span class="flex shrink-0 items-center gap-2.5 text-[12px]">
+                          {repo.homepageUrl && (
+                            <a
+                              href={repo.homepageUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="press group/out inline-flex items-center gap-0.5 rounded-md font-mono text-subtle transition-colors duration-150 hover:text-foreground"
+                            >
+                              Site
+                              <svg
+                                viewBox="0 0 16 16"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                                class="size-3 transition-transform duration-150 group-hover/out:-translate-y-px group-hover/out:translate-x-px"
+                              >
+                                <path d="M5 11 11 5M6 5h5v5"></path>
+                              </svg>
+                            </a>
+                          )}
+
+                          <a
+                            href={repo.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${repo.name} on GitHub`}
+                            class="press group/out inline-flex items-center text-subtle transition-colors duration-150 hover:text-foreground"
+                          >
+                            <svg
+                              viewBox="0 0 16 16"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.5"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                              class="size-3.5 transition-transform duration-150 group-hover/out:-translate-y-0.5 group-hover/out:translate-x-0.5"
+                            >
+                              <path d="M5 11 11 5M6 5h5v5"></path>
+                            </svg>
+                          </a>
+                        </span>
+                      </div>
+
+                      <p class="line-clamp-2 text-[14px] leading-[1.6] text-muted text-pretty">
+                        {repo.description}
+                      </p>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 border-t border-border/60 pt-3 font-mono text-[12px] text-subtle">
+                      {repo.language ? (
+                        <span class="inline-flex items-center gap-1.5">
+                          <span
+                            class="size-2 rounded-full"
+                            style={`background-color:${repo.languageColor}`}
+                          />
+                          {repo.language}
+                        </span>
+                      ) : (
+                        <span>repository</span>
+                      )}
+
+                      {repo.stars > 0 ? (
+                        <span class="inline-flex items-center gap-1 tabular-nums">
+                          <svg
+                            viewBox="0 0 16 16"
+                            aria-hidden="true"
+                            class="size-3 shrink-0 fill-[#e3b341]"
+                          >
+                            <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"></path>
+                          </svg>
+                          {formatStarCount(repo.stars)}
+                        </span>
+                      ) : (
+                        <span class="truncate opacity-60 transition-opacity duration-150 group-hover:opacity-100">
+                          {repo.fullName}
+                        </span>
+                      )}
+                    </div>
+                  </article>
+                </li>
+              ))}
             </ul>
+
+            <div
+              id="more-empty-state"
+              class="mt-4 hidden flex-col items-center justify-center gap-2.5 rounded-[16px] border border-dashed border-border bg-surface/40 px-6 py-10 text-center"
+            >
+              <p class="font-mono text-[13px] text-muted">
+                No repositories match that filter.
+              </p>
+              <button
+                id="more-reset-btn"
+                type="button"
+                class="press cursor-pointer rounded-full border border-border bg-surface px-3.5 py-1 font-mono text-[12px] text-foreground transition-colors duration-150 hover:border-border-strong hover:bg-surface-2"
+              >
+                Reset filters
+              </button>
+            </div>
           </section>
         )
       }
@@ -314,4 +590,252 @@ const otherCount = String(otherRepos.length).padStart(2, "0");
   </main>
 
   <LargeUsernameSection username={github.profile.login} />
+
+  <style>
+    @keyframes proj-enter-up {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+        filter: blur(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0);
+      }
+    }
+
+    @keyframes proj-card-pop {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.975);
+        filter: blur(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0);
+      }
+    }
+
+    .proj-enter {
+      animation: proj-enter-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: var(--ed, 0ms);
+    }
+
+    .proj-card-enter {
+      animation: proj-card-pop 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: var(--ed, 0ms);
+    }
+
+    @keyframes lang-seg-grow {
+      from {
+        transform: scaleX(0);
+        opacity: 0;
+      }
+      to {
+        transform: scaleX(1);
+        opacity: 1;
+      }
+    }
+
+    .lang-bar-seg {
+      transform-origin: left center;
+      animation: lang-seg-grow 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(220ms + var(--seg-i, 0) * 65ms);
+    }
+
+    @keyframes proj-filter-in {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .proj-filter-enter {
+      animation: proj-filter-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(var(--fi, 0) * 35ms);
+    }
+
+    .lang-chip-active {
+      border-color: color-mix(in oklab, var(--chip-color) 65%, var(--border-strong));
+      background-color: color-mix(in oklab, var(--chip-color) 14%, var(--surface));
+    }
+
+    .lang-chip-active .chip-count {
+      color: var(--foreground);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .proj-enter,
+      .proj-card-enter,
+      .lang-bar-seg,
+      .proj-filter-enter {
+        animation: none !important;
+        filter: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+      }
+    }
+  </style>
+
+  <script is:inline>
+    (function () {
+      // Spotlight border glow
+      const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+      if (finePointer.matches) {
+        document.querySelectorAll(".spotlight-card").forEach((card) => {
+          card.addEventListener("pointermove", (e) => {
+            const r = card.getBoundingClientRect();
+            card.style.setProperty("--sx", `${(e.clientX - r.left).toFixed(1)}px`);
+            card.style.setProperty("--sy", `${(e.clientY - r.top).toFixed(1)}px`);
+          });
+        });
+      }
+
+      // Search & Language filtering on /projects
+      const searchInput = document.getElementById("projects-search");
+      const chipsWrap = document.getElementById("projects-lang-chips");
+      const cards = Array.from(document.querySelectorAll("[data-repo-card]"));
+      const emptyState = document.getElementById("more-empty-state");
+      const resetBtn = document.getElementById("more-reset-btn");
+      const statusEl = document.getElementById("more-filter-status");
+      if (cards.length === 0) return;
+
+      let activeLang = "all";
+      let query = "";
+
+      function syncChips() {
+        if (!chipsWrap) return;
+        chipsWrap.querySelectorAll("[data-lang-chip]").forEach((btn) => {
+          const val = (btn.getAttribute("data-lang-chip") || "all").toLowerCase();
+          const isActive = val === activeLang;
+          const isAll = val === "all";
+          btn.setAttribute("aria-pressed", String(isActive));
+          btn.classList.toggle("lang-chip-active", isActive && !isAll);
+          if (isAll) {
+            btn.classList.toggle("bg-foreground", isActive);
+            btn.classList.toggle("text-background", isActive);
+            btn.classList.toggle("border-border-strong", isActive);
+            btn.classList.toggle("bg-surface/60", !isActive);
+            btn.classList.toggle("text-muted", !isActive);
+            btn.classList.toggle("border-border", !isActive);
+          } else {
+            btn.classList.toggle("text-foreground", isActive);
+            btn.classList.toggle("text-muted", !isActive);
+            btn.classList.toggle("border-border", !isActive);
+            btn.classList.toggle("bg-surface/60", !isActive);
+          }
+        });
+      }
+
+      function applyFilter(animate) {
+        const q = query.trim().toLowerCase();
+        let shown = 0;
+
+        cards.forEach((card) => {
+          const name = card.getAttribute("data-name") || "";
+          const desc = card.getAttribute("data-desc") || "";
+          const lang = card.getAttribute("data-lang") || "";
+
+          const matchesLang = activeLang === "all" || lang === activeLang;
+          const matchesQuery =
+            !q || name.includes(q) || desc.includes(q) || lang.includes(q);
+          const visible = matchesLang && matchesQuery;
+
+          card.classList.toggle("hidden", !visible);
+          if (visible) {
+            card.setAttribute("data-reveal", "visible");
+            if (animate) {
+              card.classList.remove("proj-filter-enter");
+              card.style.setProperty("--fi", String(Math.min(shown, 8)));
+              void card.offsetWidth;
+              card.classList.add("proj-filter-enter");
+            }
+            shown += 1;
+          }
+        });
+
+        if (emptyState) {
+          emptyState.classList.toggle("hidden", shown > 0);
+          emptyState.classList.toggle("flex", shown === 0);
+        }
+
+        if (statusEl) {
+          const isFiltered = activeLang !== "all" || q.length > 0;
+          statusEl.classList.toggle("hidden", !isFiltered);
+          if (isFiltered) {
+            statusEl.textContent = `showing ${shown} of ${cards.length}`;
+          }
+        }
+      }
+
+      if (chipsWrap) {
+        chipsWrap.addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-lang-chip]");
+          if (!btn) return;
+          activeLang = (btn.getAttribute("data-lang-chip") || "all").toLowerCase();
+          syncChips();
+          applyFilter(true);
+        });
+      }
+
+      // Clicking a segment/legend item in the top Language Breakdown bar filters #more & scrolls smoothly
+      document.querySelectorAll("[data-lang-bar-btn]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetLang = (btn.getAttribute("data-lang-bar-btn") || "").toLowerCase();
+          if (!targetLang) return;
+          const hasMatchingChip = chipsWrap?.querySelector(
+            `[data-lang-chip="${CSS.escape(btn.getAttribute("data-lang-bar-btn") || "")}"]`,
+          );
+          if (!hasMatchingChip) return;
+          activeLang = activeLang === targetLang ? "all" : targetLang;
+          syncChips();
+          applyFilter(true);
+          document.getElementById("more")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+
+      if (searchInput) {
+        searchInput.addEventListener("input", () => {
+          query = searchInput.value;
+          applyFilter(true);
+        });
+
+        window.addEventListener("keydown", (e) => {
+          if (
+            e.key === "/" &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.altKey &&
+            document.activeElement !== searchInput &&
+            !(document.activeElement instanceof HTMLInputElement) &&
+            !(document.activeElement instanceof HTMLTextAreaElement)
+          ) {
+            e.preventDefault();
+            searchInput.focus();
+          } else if (e.key === "Escape" && document.activeElement === searchInput) {
+            searchInput.value = "";
+            query = "";
+            applyFilter(true);
+            searchInput.blur();
+          }
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          activeLang = "all";
+          query = "";
+          if (searchInput) searchInput.value = "";
+          syncChips();
+          applyFilter(true);
+        });
+      }
+    })();
+  </script>
 </BaseLayout>
