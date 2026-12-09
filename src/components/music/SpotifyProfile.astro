@@ -58,36 +58,50 @@ if (!fetchedFromApi) {
 }
 ---
 
-<section class="group flex w-full h-full">
-  <a
-    href={profile.url}
-    target="_blank"
-    rel="noopener noreferrer"
-    class="flex w-full h-full items-center gap-3 rounded-2xl border border-border/50 bg-linear-to-tr from-background to-muted/5 p-4 shadow-sm transition-all duration-500 hover:border-foreground/30 justify-center"
+<a
+  href={profile.url}
+  target="_blank"
+  rel="noopener noreferrer"
+  style="--accent:#1DB954"
+  class="spotlight-card group relative isolate flex h-full w-full items-center gap-3.5 overflow-hidden rounded-[16px] border border-border bg-surface/70 p-4 transition-[border-color,background-color,transform] duration-200 ease-(--ease-out) hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-2/70 sm:p-5"
+>
+  <span
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-x-0 top-0 h-px opacity-40 transition-opacity duration-200 group-hover:opacity-100"
+    style="background:linear-gradient(90deg, transparent, #1DB954, transparent)"
+  />
+
+  <div class="size-12 shrink-0 overflow-hidden rounded-full border border-border/80 bg-surface-2">
+    <img
+      src={profile.image}
+      alt={profile.name}
+      onerror={`this.onerror=null;this.src='${FALLBACK_AVATAR}';`}
+      class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+    />
+  </div>
+
+  <div class="min-w-0 flex-1">
+    <p class="truncate text-[15px] font-medium tracking-[-0.01em] text-foreground">
+      {profile.name}
+    </p>
+    <p class="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[11.5px] text-subtle transition-colors duration-150 group-hover:text-[#3fcf6e]">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-3 shrink-0">
+        <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.72 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
+      </svg>
+      <span>spotify</span>
+    </p>
+  </div>
+
+  <svg
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    class="size-3.5 shrink-0 text-subtle transition-[transform,color] duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
   >
-    <div
-      class="size-12 shrink-0 overflow-hidden rounded-full border border-border/50 shadow-sm transition-colors group-hover:border-foreground/30"
-    >
-      <img
-        src={profile.image}
-        alt={profile.name}
-        onerror={`this.onerror=null;this.src='${FALLBACK_AVATAR}';`}
-        class="size-full object-cover grayscale transition-all duration-500 group-hover:grayscale-0"
-      />
-    </div>
-
-    <div class="min-w-0">
-      <h3 class="truncate font-bold text-foreground">
-        {profile.name}
-      </h3>
-
-      <p
-        class="truncate text-xs font-mono uppercase tracking-widest text-muted/60"
-      >
-        <span class="group-hover:text-green-400 duration-300 transition-colors">
-          Spotify
-        </span>
-      </p>
-    </div>
-  </a>
-</section>
+    <path d="M5 11 11 5M6 5h5v5"></path>
+  </svg>
+</a>
