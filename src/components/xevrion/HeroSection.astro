@@ -1,0 +1,528 @@
+---
+import type {
+  GitHubProfile,
+  LastPush,
+  ContributionsData,
+  OssRepoGroup,
+  MergedPR,
+} from "../../lib/github";
+import type { SpotifyActivity } from "../../lib/spotify";
+import { formatStarCount } from "../../lib/github";
+
+interface Props {
+  profile: GitHubProfile;
+  lastPush: LastPush | null;
+  contributions: ContributionsData;
+  workRepos: OssRepoGroup[];
+  allExternalPRs: MergedPR[];
+  spotify: SpotifyActivity | null;
+}
+
+const { profile, lastPush, contributions, workRepos, allExternalPRs, spotify } =
+  Astro.props;
+
+// Build 30-day SVG arc ring around the 64px avatar (80x80 viewBox, radius 37)
+const ringDays =
+  contributions.last30Days.length === 30
+    ? contributions.last30Days
+    : Array.from({ length: 30 }, (_, i) => {
+        const idx = contributions.last30Days.length - 30 + i;
+        return idx >= 0
+          ? contributions.last30Days[idx]
+          : { date: "", count: 0, level: 0 as const };
+      });
+
+const RING_R = 37;
+const CX = 40;
+const CY = 40;
+const SEG_COUNT = 30;
+const GAP_DEG = 4.4;
+const SEG_DEG = 360 / SEG_COUNT - GAP_DEG;
+
+const ringSegments = ringDays.map((day, i) => {
+  const startDeg = -90 + i * (360 / SEG_COUNT) + GAP_DEG / 2;
+  const endDeg = startDeg + SEG_DEG;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const x1 = CX + RING_R * Math.cos(toRad(startDeg));
+  const y1 = CY + RING_R * Math.sin(toRad(startDeg));
+  const x2 = CX + RING_R * Math.cos(toRad(endDeg));
+  const y2 = CY + RING_R * Math.sin(toRad(endDeg));
+  const d = `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${RING_R} ${RING_R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+
+  let stroke = "color-mix(in oklab, var(--foreground) 12%, transparent)";
+  if (day.level === 1) stroke = "color-mix(in oklab, #2ea043 40%, transparent)";
+  else if (day.level === 2)
+    stroke = "color-mix(in oklab, #2ea043 68%, transparent)";
+  else if (day.level === 3) stroke = "#2ea043";
+  else if (day.level === 4) stroke = "#3fcf6e";
+
+  return { d, stroke, index: i };
+});
+
+const activeDays = contributions.days.filter((d) => d.count > 0).length;
+const displayName = profile.name || "Gourav";
+---
+
+<section class="page pt-12 sm:pt-16">
+  <!-- Avatar + 30-day contribution ring + Name -->
+  <div class="flex items-center gap-5">
+    <div class="group/ring relative z-10 size-[72px] shrink-0" tabindex="0">
+      <img
+        src={profile.avatarUrl}
+        alt={displayName}
+        width="72"
+        height="72"
+        decoding="async"
+        class="size-[72px] rounded-full object-cover outline outline-1 -outline-offset-1 outline-foreground/10"
+      />
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 80 80"
+        class="pointer-events-none absolute -inset-2 size-[88px]"
+        fill="none"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        {
+          ringSegments.map((seg) => (
+            <path
+              d={seg.d}
+              stroke={seg.stroke}
+              class="day-ring-seg"
+              style={`--i:${seg.index}`}
+            />
+          ))
+        }
+      </svg>
+      <span
+        role="tooltip"
+        class="pointer-events-none invisible absolute top-full left-0 z-20 mt-3 w-max rounded-[8px] bg-surface-2 px-2.5 py-1.5 font-mono text-[12px] text-foreground opacity-0 shadow-raised transition-[opacity,transform,visibility] duration-150 ease-(--ease-out) translate-y-0.5 group-hover/ring:visible group-hover/ring:translate-y-0 group-hover/ring:opacity-100 group-focus-visible/ring:visible group-focus-visible/ring:translate-y-0 group-focus-visible/ring:opacity-100"
+      >
+        the ring is my last 30 days · {contributions.last30Total.toLocaleString("en-US")} contributions
+      </span>
+    </div>
+
+    <div class="min-w-0 flex-1">
+      <h1 class="text-[28px] font-medium leading-tight tracking-[-0.025em] text-foreground sm:text-[32px]">
+        {displayName}
+      </h1>
+      <p class="mt-1 text-[15px] text-muted sm:text-[16px]">
+        Systems, Networking &amp; Open Source
+      </p>
+    </div>
+  </div>
+
+  <!-- Jaipur, India Live Clock (left) + Rotating Live Activity Ticker (right) -->
+  <div class="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+    <div class="inline-flex shrink-0 items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[14px] text-foreground">
+      <span class="relative flex size-2">
+        <span class="absolute inline-flex size-full animate-ping rounded-full bg-live opacity-60"></span>
+        <span class="relative inline-flex size-2 rounded-full bg-live"></span>
+      </span>
+      <span class="font-medium">Jaipur, India</span>
+      <span aria-hidden="true" class="text-subtle">·</span>
+      <span id="ist-clock" class="font-mono text-[13px] text-muted tabular-nums">
+        --:--
+      </span>
+    </div>
+
+    <div
+      id="hero-activity-ticker"
+      class="relative grid h-6 max-w-full items-center justify-items-end overflow-hidden font-mono text-[13px] text-subtle sm:max-w-[360px]"
+    >
+      {
+        lastPush && (
+          <a
+            data-ticker-item="push"
+            href={lastPush.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="col-start-1 row-start-1 max-w-full truncate transition-[opacity,transform,filter,color] duration-300 ease-(--ease-out) hover:text-foreground"
+          >
+            last push {lastPush.relative}
+          </a>
+        )
+      }
+
+      <a
+        id="hero-spotify-item"
+        data-ticker-item="spotify"
+        data-ready={spotify ? "true" : "false"}
+        href={spotify?.songUrl || "https://open.spotify.com"}
+        target="_blank"
+        rel="noopener noreferrer"
+        class={`col-start-1 row-start-1 max-w-full truncate transition-[opacity,transform,filter,color] duration-300 ease-(--ease-out) hover:text-foreground ${
+          spotify && !lastPush
+            ? "translate-y-0 opacity-100 blur-none"
+            : "pointer-events-none translate-y-2.5 opacity-0 blur-[2px]"
+        }`}
+      >
+        {
+          spotify
+            ? `${spotify.isPlaying ? "listening to" : "recently played"} ${spotify.title}`
+            : ""
+        }
+      </a>
+    </div>
+  </div>
+
+  <!-- Bio paragraphs -->
+  <div class="mt-8 space-y-5 text-[16px] leading-[1.75] text-prose sm:text-[17px]">
+    <p class="text-pretty">
+      Hey, I'm <span class="text-foreground font-medium">Gourav</span> (<a
+        href={profile.htmlUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="link">@{profile.login}</a
+      >). I enjoy writing code in C, C++, Go, and Python — mostly interested in
+      systems programming, CPU architecture, networking, and building small
+      tools that do one thing well.
+    </p>
+    <p class="text-pretty">
+      Outside my own experiments, I contribute upstream to open source
+      {
+        workRepos.length > 0 && (
+          <>
+            {" "}including{" "}
+            {workRepos.slice(0, 2).map((repo, idx) => (
+              <>
+                {idx > 0 && " and "}
+                <a
+                  href={repo.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="link"
+                >
+                  {repo.fullName}
+                </a>
+                {" "}({formatStarCount(repo.stars)} stars)
+              </>
+            ))}
+          </>
+        )
+      }. Everything below — my pinned projects, upstream PRs, and yearly
+      activity — pulls live from GitHub.
+    </p>
+  </div>
+
+  <!-- 4 Bento Stat Cards -->
+  <ul class="mt-9 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+    <li>
+      <a
+        href="#contributions"
+        style="--tone:#3fcf6e"
+        class="group flex h-full flex-col gap-3 rounded-[18px] bg-surface p-4 transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-surface-2 active:scale-[0.985]"
+      >
+        <span
+          aria-hidden="true"
+          class="grid size-8 place-items-center rounded-[8px] bg-[color-mix(in_oklab,var(--tone)_16%,transparent)] text-(--tone) transition-[rotate,scale] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-rotate-[8deg] group-hover:scale-110 group-hover:duration-200 group-hover:ease-(--ease-out) motion-reduce:transition-none"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-4"
+          >
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+        </span>
+        <span class="flex flex-col gap-0.5">
+          <span class="text-[24px] font-medium leading-tight tracking-[-0.02em] text-foreground tabular-nums">
+            {contributions.total.toLocaleString("en-US")}
+          </span>
+          <span class="text-[13px] leading-[1.4] text-muted">
+            contributions this year
+          </span>
+        </span>
+      </a>
+    </li>
+
+    <li>
+      <a
+        href="#open-source"
+        style="--tone:#a371f7"
+        class="group flex h-full flex-col gap-3 rounded-[18px] bg-surface p-4 transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-surface-2 active:scale-[0.985]"
+      >
+        <span
+          aria-hidden="true"
+          class="grid size-8 place-items-center rounded-[8px] bg-[color-mix(in_oklab,var(--tone)_16%,transparent)] text-(--tone) transition-[rotate,scale] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-rotate-[8deg] group-hover:scale-110 group-hover:duration-200 group-hover:ease-(--ease-out) motion-reduce:transition-none"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-4"
+          >
+            <circle cx="18" cy="18" r="3"></circle>
+            <circle cx="6" cy="6" r="3"></circle>
+            <path d="M6 21V9a9 9 0 0 0 9 9"></path>
+          </svg>
+        </span>
+        <span class="flex flex-col gap-0.5">
+          <span class="text-[24px] font-medium leading-tight tracking-[-0.02em] text-foreground tabular-nums">
+            {allExternalPRs.length}
+          </span>
+          <span class="text-[13px] leading-[1.4] text-muted">
+            PRs merged upstream
+          </span>
+        </span>
+      </a>
+    </li>
+
+    <li>
+      <a
+        href="#contributions"
+        style="--tone:#f2b705"
+        class="group flex h-full flex-col gap-3 rounded-[18px] bg-surface p-4 transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-surface-2 active:scale-[0.985]"
+      >
+        <span
+          aria-hidden="true"
+          class="grid size-8 place-items-center rounded-[8px] bg-[color-mix(in_oklab,var(--tone)_16%,transparent)] text-(--tone) transition-[rotate,scale] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-rotate-[8deg] group-hover:scale-110 group-hover:duration-200 group-hover:ease-(--ease-out) motion-reduce:transition-none"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-4"
+          >
+            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
+          </svg>
+        </span>
+        <span class="flex flex-col gap-0.5">
+          <span class="text-[24px] font-medium leading-tight tracking-[-0.02em] text-foreground tabular-nums">
+            {activeDays}
+          </span>
+          <span class="text-[13px] leading-[1.4] text-muted">
+            active days this year
+          </span>
+        </span>
+      </a>
+    </li>
+
+    <li>
+      <a
+        href={`${profile.htmlUrl}?tab=repositories`}
+        target="_blank"
+        rel="noopener noreferrer"
+        style="--tone:#3a8fd8"
+        class="group flex h-full flex-col gap-3 rounded-[18px] bg-surface p-4 transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-surface-2 active:scale-[0.985]"
+      >
+        <span
+          aria-hidden="true"
+          class="grid size-8 place-items-center rounded-[8px] bg-[color-mix(in_oklab,var(--tone)_16%,transparent)] text-(--tone) transition-[rotate,scale] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-rotate-[8deg] group-hover:scale-110 group-hover:duration-200 group-hover:ease-(--ease-out) motion-reduce:transition-none"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-4"
+          >
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"></path>
+          </svg>
+        </span>
+        <span class="flex flex-col gap-0.5">
+          <span class="text-[24px] font-medium leading-tight tracking-[-0.02em] text-foreground tabular-nums">
+            {profile.publicRepos}
+          </span>
+          <span class="text-[13px] leading-[1.4] text-muted">
+            public repositories
+          </span>
+        </span>
+      </a>
+    </li>
+  </ul>
+
+  <!-- Contacts / CTA Row -->
+  <div class="mt-8 flex flex-wrap items-center gap-2.5">
+    <a
+      href="/pdfs/resume.pdf"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="press inline-flex h-10 items-center justify-center rounded-full bg-foreground px-5 text-[14px] font-medium text-background transition-[opacity,scale] duration-150 hover:opacity-90"
+    >
+      Resume
+    </a>
+
+    <a
+      href={profile.htmlUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="press inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-[14px] font-medium text-foreground transition-[background-color,scale] duration-150 hover:bg-surface-2"
+    >
+      <svg viewBox="0 0 496 512" fill="currentColor" class="size-4">
+        <path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8z"></path>
+      </svg>
+      GitHub
+    </a>
+
+    <span class="ms-1 flex items-center">
+      {
+        profile.twitterUsername && (
+          <a
+            href={`https://x.com/${profile.twitterUsername}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="X"
+            class="press relative isolate grid size-10 place-items-center rounded-full text-subtle transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
+          >
+            <svg fill="currentColor" viewBox="0 0 512 512" class="size-[16px]">
+              <path d="M389.2 48h70.6L305.6 224.2 487 464H345L233.7 318.6 106.5 464H35.8L200.7 275.5 26.8 48H172.4L272.9 180.9 389.2 48zM364.4 421.8h39.1L151.1 88h-42L364.4 421.8z"></path>
+            </svg>
+          </a>
+        )
+      }
+      <a
+        href="https://www.linkedin.com/in/gouravjareda"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="LinkedIn"
+        class="press relative isolate grid size-10 place-items-center rounded-full text-subtle transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
+      >
+        <svg fill="currentColor" viewBox="0 0 448 512" class="size-[17px]">
+          <path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3zM135.4 416H69V202.2h66.5V416zm-33.2-243c-21.3 0-38.5-17.3-38.5-38.5S80.9 96 102.2 96c21.2 0 38.5 17.3 38.5 38.5 0 21.3-17.2 38.5-38.5 38.5zm282.1 243h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9V416z"></path>
+        </svg>
+      </a>
+    </span>
+  </div>
+</section>
+
+<script is:inline>
+  (function () {
+    const el = document.getElementById("ist-clock");
+    if (el) {
+      const fmt = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
+      const tick = () => {
+        el.textContent = fmt.format(new Date()).toLowerCase().replace(/\s+/g, "");
+      };
+      tick();
+      setInterval(tick, 30000);
+    }
+
+    // Rotating live activity ticker (last push <-> Spotify listening / recently played)
+    const ticker = document.getElementById("hero-activity-ticker");
+    const spotifyEl = document.getElementById("hero-spotify-item");
+    if (ticker) {
+      const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      );
+      let activeIndex = 0;
+      let paused = false;
+      let timer = null;
+
+      function getActiveItems() {
+        return Array.from(
+          ticker.querySelectorAll("[data-ticker-item]"),
+        ).filter((node) => {
+          if (node.getAttribute("data-ticker-item") === "spotify") {
+            return node.getAttribute("data-ready") === "true";
+          }
+          return true;
+        });
+      }
+
+      function showIndex(nextIdx) {
+        const items = getActiveItems();
+        if (items.length === 0) return;
+        const safeIdx = nextIdx % items.length;
+        items.forEach((node, i) => {
+          const isCurrent = i === safeIdx;
+          if (isCurrent) {
+            node.classList.remove(
+              "pointer-events-none",
+              "opacity-0",
+              "translate-y-2.5",
+              "-translate-y-2.5",
+              "blur-[2px]",
+            );
+            node.classList.add("opacity-100", "translate-y-0", "blur-none");
+            node.setAttribute("aria-hidden", "false");
+            node.removeAttribute("tabindex");
+          } else {
+            node.classList.remove(
+              "opacity-100",
+              "translate-y-0",
+              "blur-none",
+              "translate-y-2.5",
+            );
+            node.classList.add(
+              "pointer-events-none",
+              "opacity-0",
+              "-translate-y-2.5",
+              "blur-[2px]",
+            );
+            node.setAttribute("aria-hidden", "true");
+            node.setAttribute("tabindex", "-1");
+            // Reset below after exit so next entrance slides smoothly upward
+            setTimeout(() => {
+              if (node.getAttribute("aria-hidden") === "true") {
+                node.classList.remove("-translate-y-2.5");
+                node.classList.add("translate-y-2.5");
+              }
+            }, 320);
+          }
+        });
+        activeIndex = safeIdx;
+      }
+
+      function startTicker() {
+        if (timer) clearInterval(timer);
+        const items = getActiveItems();
+        if (items.length < 2) {
+          showIndex(0);
+          return;
+        }
+        timer = setInterval(() => {
+          if (paused || reducedMotion.matches) return;
+          showIndex(activeIndex + 1);
+        }, 4000);
+      }
+
+      ticker.addEventListener("mouseenter", () => {
+        paused = true;
+      });
+      ticker.addEventListener("mouseleave", () => {
+        paused = false;
+      });
+
+      showIndex(0);
+      startTicker();
+
+      // Refresh live Spotify activity on client so edge-cached HTML stays current
+      if (spotifyEl) {
+        fetch("/api/now-playing")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!data || !data.title) return;
+            const prefix = data.isPlaying ? "listening to" : "recently played";
+            spotifyEl.textContent = `${prefix} ${data.title}`;
+            if (data.songUrl && /^https?:\/\//i.test(data.songUrl)) {
+              spotifyEl.setAttribute("href", data.songUrl);
+            }
+            const wasReady = spotifyEl.getAttribute("data-ready") === "true";
+            spotifyEl.setAttribute("data-ready", "true");
+            if (!wasReady) {
+              startTicker();
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  })();
+</script>
