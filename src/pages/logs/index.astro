@@ -28,11 +28,27 @@ const countLabel = String(posts.length).padStart(2, "0");
   breadcrumb={[{ label: "writing" }]}
 >
   <main class="page flex-1 pt-12 pb-24 sm:pt-16">
-    <div class="flex items-baseline gap-2 font-mono text-[12px]">
-      <h1 class="lowercase text-muted">Writing</h1>
-      <span class="text-subtle tabular-nums">
-        <span aria-hidden="true" class="me-2 opacity-60">/</span>{countLabel}
-      </span>
+    <div class="flex items-baseline justify-between gap-2 font-mono text-[12px]">
+      <div class="flex items-baseline gap-2">
+        <h1 class="lowercase text-muted">Writing</h1>
+        <span class="text-subtle tabular-nums">
+          <span aria-hidden="true" class="me-2 opacity-60">/</span>{countLabel}
+        </span>
+      </div>
+      <a
+        href="/rss.xml"
+        class="press inline-flex items-center gap-1.5 text-subtle transition-colors duration-150 hover:text-foreground"
+      >
+        <svg
+          viewBox="0 0 16 16"
+          fill="currentColor"
+          aria-hidden="true"
+          class="size-3"
+        >
+          <path d="M2 2.75A.75.75 0 0 1 2.75 2a11.25 11.25 0 0 1 11.25 11.25.75.75 0 0 1-1.5 0A9.75 9.75 0 0 0 2.75 3.5.75.75 0 0 1 2 2.75Zm0 4A.75.75 0 0 1 2.75 6a7.25 7.25 0 0 1 7.25 7.25.75.75 0 0 1-1.5 0A5.75 5.75 0 0 0 2.75 7.5.75.75 0 0 1 2 6.75ZM4 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z"></path>
+        </svg>
+        rss
+      </a>
     </div>
 
     <ul class="mt-4 flex flex-col [@media(hover:hover)_and_(pointer:fine)]:[&:has(>li:hover)>li:not(:hover)]:opacity-45">
