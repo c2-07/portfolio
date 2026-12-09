@@ -1,0 +1,109 @@
+---
+import LangIcon from "./LangIcon.astro";
+
+const languages = [
+  "C",
+  "C++",
+  "Go",
+  "TypeScript",
+  "JavaScript",
+  "Swift",
+  "Python",
+  "Java",
+  "HTML",
+  "CSS",
+];
+
+const frameworks = [
+  "React",
+  "Astro",
+  "Tailwind CSS",
+  "FastAPI",
+  "SQLAlchemy",
+  "SQLModel",
+  "Pydantic",
+  "raylib",
+  "NumPy",
+  "Pandas",
+  "Matplotlib",
+];
+
+const tools = [
+  "Linux",
+  "macOS",
+  "Docker",
+  "Nix",
+  "Neovim",
+];
+---
+
+<section id="stack" class="page section scroll-mt-8">
+  <div class="flex items-baseline gap-2 font-mono text-[13px]">
+    <h2 class="lowercase text-muted">Stack</h2>
+    <span class="text-subtle">
+      <span aria-hidden="true" class="me-2 opacity-60">/</span>uses
+    </span>
+  </div>
+
+  <div class="mt-4 flex flex-col divide-y divide-border/60 rounded-[16px] border border-border bg-surface/60">
+    <!-- Languages -->
+    <div class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:gap-6 sm:px-5">
+      <span class="w-28 shrink-0 pt-1 font-mono text-[12px] text-subtle">
+        languages
+      </span>
+      <ul class="flex flex-wrap items-center gap-2">
+        {
+          languages.map((item) => (
+            <li class="group inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/60 px-2.5 py-1 font-mono text-[12px] text-muted transition-[border-color,color,background-color] duration-150 hover:border-border-strong hover:bg-surface-2 hover:text-foreground">
+              <LangIcon
+                language={item}
+                class="size-[14px] shrink-0 transition-transform duration-150 group-hover:scale-110"
+              />
+              <span>{item}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <!-- Frameworks & Libraries -->
+    <div class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:gap-6 sm:px-5">
+      <span class="w-28 shrink-0 pt-1 font-mono text-[12px] text-subtle">
+        frameworks
+      </span>
+      <ul class="flex flex-wrap items-center gap-2">
+        {
+          frameworks.map((item) => (
+            <li class="group inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/60 px-2.5 py-1 font-mono text-[12px] text-muted transition-[border-color,color,background-color] duration-150 hover:border-border-strong hover:bg-surface-2 hover:text-foreground">
+              <LangIcon
+                language={item}
+                class="size-[14px] shrink-0 transition-transform duration-150 group-hover:scale-110"
+              />
+              <span>{item}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <!-- Tools & Env -->
+    <div class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:gap-6 sm:px-5">
+      <span class="w-28 shrink-0 pt-1 font-mono text-[12px] text-subtle">
+        tools &amp; env
+      </span>
+      <ul class="flex flex-wrap items-center gap-2">
+        {
+          tools.map((item) => (
+            <li class="group inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/60 px-2.5 py-1 font-mono text-[12px] text-muted transition-[border-color,color,background-color] duration-150 hover:border-border-strong hover:bg-surface-2 hover:text-foreground">
+              <LangIcon
+                language={item}
+                class="size-[14px] shrink-0 transition-transform duration-150 group-hover:scale-110"
+              />
+              <span>{item}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</section>

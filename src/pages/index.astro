@@ -9,9 +9,11 @@ import PinnedProjectsSection from "../components/xevrion/PinnedProjectsSection.a
 import OpenSourceSection from "../components/xevrion/OpenSourceSection.astro";
 import WritingSection from "../components/xevrion/WritingSection.astro";
 import ContributionsSection from "../components/xevrion/ContributionsSection.astro";
+import StackSection from "../components/xevrion/StackSection.astro";
+import ListeningSection from "../components/xevrion/ListeningSection.astro";
 import LargeUsernameSection from "../components/xevrion/LargeUsernameSection.astro";
 import { getGitHubPortfolioData } from "../lib/github";
-import { getSpotifyActivity } from "../lib/spotify";
+import { getSpotifyOverview } from "../lib/spotify";
 
 // Edge-cache for 60s and serve stale-while-revalidate for 5 minutes so live GitHub data stays fast and fresh
 Astro.response.headers.set(
@@ -19,10 +21,10 @@ Astro.response.headers.set(
   "public, s-maxage=60, stale-while-revalidate=300",
 );
 
-const [github, posts, spotify] = await Promise.all([
+const [github, posts, spotifyOverview] = await Promise.all([
   getGitHubPortfolioData(),
   getCollection("blog"),
-  getSpotifyActivity(),
+  getSpotifyOverview(5),
 ]);
 ---
 
@@ -38,10 +40,12 @@ const [github, posts, spotify] = await Promise.all([
       contributions={github.contributions}
       workRepos={github.workRepos}
       allExternalPRs={github.allExternalPRs}
-      spotify={spotify}
+      spotify={spotifyOverview.current}
     />
 
     <WorkSection workRepos={github.workRepos} />
+
+    <StackSection />
 
     <PinnedProjectsSection
       pinnedRepos={github.pinnedRepos}
@@ -62,6 +66,8 @@ const [github, posts, spotify] = await Promise.all([
       username={github.profile.login}
       githubUrl={github.profile.htmlUrl}
     />
+
+    <ListeningSection tracks={spotifyOverview.recentTracks} />
   </main>
 
   <LargeUsernameSection username={github.profile.login} />
