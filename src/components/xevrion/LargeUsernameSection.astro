@@ -10,7 +10,7 @@ const { username, wordmark = "GOURAV" } = Astro.props;
 <footer
   id="giant-username-section"
   aria-label={username}
-  class="relative z-40 mt-20 w-full overflow-x-clip bg-background select-none"
+  class="relative z-40 mt-10 w-full overflow-x-clip bg-background select-none sm:mt-20"
 >
   <div
     aria-hidden="true"
@@ -18,7 +18,7 @@ const { username, wordmark = "GOURAV" } = Astro.props;
     style="background:linear-gradient(to top, var(--background), transparent)"
   ></div>
   <div class="page">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-8 pb-2 font-mono text-[12px] text-subtle">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-5 pb-1 font-mono text-[12px] text-subtle sm:pt-8 sm:pb-2">
       <div class="flex items-center gap-1.5">
         <span>made by</span>
         <a
@@ -68,12 +68,12 @@ const { username, wordmark = "GOURAV" } = Astro.props;
       id="giant-username-canvas"
       data-username={wordmark}
       aria-hidden="true"
-      class="block h-[155px] w-full will-change-transform sm:h-[220px]"
+      class="block h-[115px] w-full will-change-transform sm:h-[245px]"
     ></canvas>
     <div
       aria-hidden="true"
       class="pointer-events-none absolute inset-0"
-      style="background:linear-gradient(to top, var(--background) 0%, transparent 38%)"
+      style="background:linear-gradient(to top, var(--background) 0%, transparent 18%)"
     ></div>
   </div>
 </footer>
@@ -103,18 +103,6 @@ const { username, wordmark = "GOURAV" } = Astro.props;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
       const w = Math.max(1, rect.width);
-      const h = Math.max(1, rect.height);
-
-      if (
-        canvas.width !== Math.round(w * dpr) ||
-        canvas.height !== Math.round(h * dpr)
-      ) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
 
       const isLight = document.documentElement.classList.contains("light");
       const fontFamily = '"Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
@@ -134,36 +122,58 @@ const { username, wordmark = "GOURAV" } = Astro.props;
       ctx.textBaseline = "middle";
 
       const metrics = ctx.measureText(text);
+      const capH =
+        (metrics.actualBoundingBoxAscent || fontSize * 0.36) +
+        (metrics.actualBoundingBoxDescent || fontSize * 0.36);
+
+      // Dynamically size canvas height to eliminate wasted gap above GOURAV on any screen width
+      const h = Math.max(64, Math.round(capH * 0.92 + (w < 640 ? 12 : 24)));
+      if (Math.abs(rect.height - h) > 1) {
+        canvas.style.height = `${h}px`;
+      }
+
+      if (
+        canvas.width !== Math.round(w * dpr) ||
+        canvas.height !== Math.round(h * dpr)
+      ) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      if ("letterSpacing" in ctx) ctx.letterSpacing = "-0.045em";
+      ctx.font = `800 ${fontSize}px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
       const centerX =
         w / 2 +
         ((metrics.actualBoundingBoxLeft || 0) -
           (metrics.actualBoundingBoxRight || 0)) /
           2;
 
-      const capH =
-        (metrics.actualBoundingBoxAscent || fontSize * 0.36) +
-        (metrics.actualBoundingBoxDescent || fontSize * 0.36);
-
       const p = getScrollProgress();
       const eased = 1 - Math.pow(1 - p, 2);
-      const parallaxY = (1 - eased) * Math.min(h * 0.45, 72);
+      const parallaxY = (1 - eased) * Math.min(h * 0.35, 64);
       const scale = 0.95 + 0.05 * eased;
-      const alphaScale = 0.4 + 0.6 * eased;
-      // Show only the upper 75% of the glyphs, cleanly cropped at the bottom edge
-      const baseY = h - capH * 0.25 + parallaxY;
+      const alphaScale = 0.45 + 0.55 * eased;
+      // Show upper 90% of the glyphs cleanly cropped at the bottom edge
+      const baseY = h - capH * 0.4 + parallaxY;
 
       ctx.save();
       ctx.translate(centerX, baseY);
       ctx.scale(scale, scale);
 
       const halfH = capH * 0.5;
-      const grad = ctx.createLinearGradient(0, capH * 0.35, 0, -halfH);
+      const grad = ctx.createLinearGradient(0, halfH, 0, -halfH);
       const rgb = isLight ? "23, 23, 23" : "255, 255, 255";
       const topA = (isLight ? 0.55 : 0.62) * alphaScale;
-      const midA = (isLight ? 0.22 : 0.24) * alphaScale;
+      const midA = (isLight ? 0.28 : 0.3) * alphaScale;
 
-      grad.addColorStop(0, `rgba(${rgb}, 0.03)`);
-      grad.addColorStop(0.45, `rgba(${rgb}, ${midA.toFixed(3)})`);
+      grad.addColorStop(0, `rgba(${rgb}, 0.06)`);
+      grad.addColorStop(0.35, `rgba(${rgb}, ${midA.toFixed(3)})`);
       grad.addColorStop(1, `rgba(${rgb}, ${topA.toFixed(3)})`);
 
       ctx.strokeStyle = grad;
