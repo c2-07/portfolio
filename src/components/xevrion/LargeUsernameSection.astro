@@ -1,9 +1,10 @@
 ---
 interface Props {
   username: string;
+  wordmark?: string;
 }
 
-const { username } = Astro.props;
+const { username, wordmark = "GOURAV" } = Astro.props;
 ---
 
 <footer
@@ -59,9 +60,9 @@ const { username } = Astro.props;
 
   <canvas
     id="giant-username-canvas"
-    data-username={username}
+    data-username={wordmark}
     aria-hidden="true"
-    class="block h-[220px] w-full will-change-transform sm:h-[320px]"
+    class="block h-[155px] w-full will-change-transform sm:h-[220px]"
   ></canvas>
 </footer>
 
@@ -73,7 +74,7 @@ const { username } = Astro.props;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const text = (canvas.getAttribute("data-username") || "C2-07").toUpperCase();
+    const text = (canvas.getAttribute("data-username") || "GOURAV").toUpperCase();
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let rafId = 0;
 
@@ -81,7 +82,6 @@ const { username } = Astro.props;
       if (reducedMotion.matches) return 1;
       const rect = section.getBoundingClientRect();
       const vh = window.innerHeight || 1;
-      // 0 when top of footer enters bottom of viewport -> 1 when bottom of footer reaches bottom of viewport
       const totalTravel = Math.max(1, rect.height + vh * 0.15);
       const traveled = vh - rect.top;
       return Math.max(0, Math.min(1, traveled / totalTravel));
@@ -109,20 +109,18 @@ const { username } = Astro.props;
         getComputedStyle(document.documentElement).fontFamily ||
         '"Geist", system-ui, sans-serif';
 
-      // Fit text across ~92% of viewport width
-      let fontSize = Math.min(h * 1.02, 320);
+      let fontSize = Math.min(w * 0.24, 340);
       ctx.font = `700 ${fontSize}px ${fontFamily}`;
       const measured = ctx.measureText(text).width;
       const targetWidth = Math.min(w * 0.92, 1360);
       if (measured > 0) {
-        fontSize = Math.min(fontSize, fontSize * (targetWidth / measured));
+        fontSize = Math.min(340, fontSize * (targetWidth / measured));
       }
 
       ctx.font = `700 ${fontSize}px ${fontFamily}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      // Optically center using glyph ink bounds
       const metrics = ctx.measureText(text);
       const centerX =
         w / 2 +
@@ -130,30 +128,37 @@ const { username } = Astro.props;
           (metrics.actualBoundingBoxRight || 0)) /
           2;
 
-      // Scroll parallax: gently rises from below and settles into place
+      const capH =
+        (metrics.actualBoundingBoxAscent || fontSize * 0.36) +
+        (metrics.actualBoundingBoxDescent || fontSize * 0.36);
+
       const p = getScrollProgress();
       const eased = 1 - Math.pow(1 - p, 2);
-      const parallaxY = (1 - eased) * Math.min(h * 0.34, 96);
-      const scale = 0.94 + 0.06 * eased;
-      const alphaScale = 0.35 + 0.65 * eased;
-      const baseY = h * 0.56 + parallaxY;
+      const parallaxY = (1 - eased) * Math.min(h * 0.45, 72);
+      const scale = 0.95 + 0.05 * eased;
+      const alphaScale = 0.4 + 0.6 * eased;
+      // Show only the upper 75% of the glyphs, cleanly cropped at the bottom edge
+      const baseY = h - capH * 0.25 + parallaxY;
 
       ctx.save();
       ctx.translate(centerX, baseY);
       ctx.scale(scale, scale);
 
-      const halfH = fontSize * 0.48;
-      const grad = ctx.createLinearGradient(0, -halfH, 0, halfH);
+      const halfH = capH * 0.5;
+      const grad = ctx.createLinearGradient(0, -halfH, 0, capH * 0.27);
       const rgb = isLight ? "23, 23, 23" : "237, 237, 237";
-      const topA = (isLight ? 0.18 : 0.2) * alphaScale;
-      const midA = (isLight ? 0.08 : 0.08) * alphaScale;
+      const topA = (isLight ? 0.36 : 0.4) * alphaScale;
+      const midA = (isLight ? 0.18 : 0.2) * alphaScale;
 
       grad.addColorStop(0, `rgba(${rgb}, ${topA.toFixed(3)})`);
-      grad.addColorStop(0.65, `rgba(${rgb}, ${midA.toFixed(3)})`);
-      grad.addColorStop(1, `rgba(${rgb}, 0)`);
+      grad.addColorStop(0.75, `rgba(${rgb}, ${midA.toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${rgb}, 0.04)`);
 
-      ctx.fillStyle = grad;
-      ctx.fillText(text, 0, 0);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(1.25, fontSize * 0.0085);
+      ctx.lineJoin = "round";
+      ctx.miterLimit = 2;
+      ctx.strokeText(text, 0, 0);
       ctx.restore();
     }
 
