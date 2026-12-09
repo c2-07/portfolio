@@ -1,5 +1,9 @@
 ---
+import { getSpotifyActivity } from "../../lib/spotify";
 
+const initial = await getSpotifyActivity();
+const hasTrack = Boolean(initial?.title);
+const isLive = Boolean(initial?.isPlaying);
 ---
 
 <section class="group w-full h-full">
@@ -13,13 +17,17 @@
       >
         <img
           id="spotify-album-art"
-          src=""
-          alt="Album Art"
-          class="absolute inset-0 w-full h-full object-cover hidden transition-opacity duration-500"
+          src={initial?.albumImageUrl || ""}
+          alt={initial?.album || initial?.title || "Album Art"}
+          class={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
+            initial?.albumImageUrl ? "" : "hidden"
+          }`}
         />
         <div
           id="spotify-placeholder"
-          class="absolute inset-0 flex items-center justify-center text-muted/30"
+          class={`absolute inset-0 flex items-center justify-center text-muted/30 ${
+            initial?.albumImageUrl ? "hidden" : ""
+          }`}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -42,31 +50,46 @@
       <div class="flex-1 min-w-0 flex flex-col justify-center">
         <div
           id="spotify-status-indicator"
-          class="flex items-center text-green-400 gap-1.5 mb-1 text-[11px] font-bold uppercase tracking-wide transition-colors"
+          class={`flex items-center gap-1.5 mb-1 text-[11px] font-bold uppercase tracking-wide transition-colors ${
+            isLive ? "text-[#3fcf6e]" : "text-muted/70"
+          }`}
         >
-          <span id="spotify-icon" class="hidden text-sm leading-none">♪</span>
-          <span id="spotify-status-text">Not Playing</span>
+          <span
+            id="spotify-icon"
+            class={`text-sm leading-none ${hasTrack ? "" : "hidden"}`}
+          >
+            ♪
+          </span>
+          <span id="spotify-status-text">
+            {isLive ? "Listening to Spotify" : hasTrack ? "Recently Played" : "Not Playing"}
+          </span>
         </div>
 
         <a
           id="spotify-title"
-          href="#"
+          href={initial?.songUrl || "#"}
           target="_blank"
-          class="text-foreground font-semibold truncate text-base hover:text-foreground/80 transition-colors pointer-events-none"
+          rel="noopener noreferrer"
+          class={`text-foreground font-semibold truncate text-base hover:text-foreground/80 transition-colors ${
+            hasTrack ? "" : "pointer-events-none"
+          }`}
         >
-          Offline
+          {initial?.title || "Offline"}
         </a>
         <p id="spotify-artist" class="text-muted/70 text-sm truncate mt-0.5">
-          Spotify
+          {initial?.artist || "Spotify"}
         </p>
       </div>
 
       <!-- Dynamic Link Icon -->
       <a
         id="spotify-link"
-        href="#"
+        href={initial?.songUrl || "#"}
         target="_blank"
-        class="shrink-0 p-3 text-muted/30 hover:text-foreground transition-colors pointer-events-none rounded-full hover:bg-muted/10"
+        rel="noopener noreferrer"
+        class={`shrink-0 p-3 text-muted/30 hover:text-foreground transition-colors rounded-full hover:bg-muted/10 ${
+          hasTrack ? "" : "pointer-events-none"
+        }`}
         aria-label="Open Song"
       >
         <svg
@@ -109,9 +132,14 @@
 
     if (!albumArt) return;
 
-    albumArt.src = data.albumImageUrl;
-    albumArt.classList.remove("hidden");
-    placeholder?.classList.add("hidden");
+    if (data.albumImageUrl) {
+      albumArt.src = data.albumImageUrl;
+      albumArt.classList.remove("hidden");
+      placeholder?.classList.add("hidden");
+    } else {
+      albumArt.classList.add("hidden");
+      placeholder?.classList.remove("hidden");
+    }
 
     title.textContent = data.title;
     title.href = data.songUrl;
@@ -122,13 +150,13 @@
     if (isLive) {
       if (statusText) statusText.textContent = "Listening to Spotify";
       icon?.classList.remove("hidden");
-      statusIndicator?.classList.remove("text-muted/50");
-      statusIndicator?.classList.add("text-foreground");
+      statusIndicator?.classList.remove("text-muted/70");
+      statusIndicator?.classList.add("text-[#3fcf6e]");
     } else {
       if (statusText) statusText.textContent = "Recently Played";
       icon?.classList.remove("hidden");
-      statusIndicator?.classList.remove("text-foreground");
-      statusIndicator?.classList.add("text-muted/50");
+      statusIndicator?.classList.remove("text-[#3fcf6e]");
+      statusIndicator?.classList.add("text-muted/70");
     }
 
     link.href = data.songUrl;
@@ -185,21 +213,17 @@
     }
   }
 
-  // Handle Astro view transitions safely
-  document.addEventListener("astro:page-load", () => {
-    // Only run if the component is actually on the current page
-    if (document.getElementById("spotify-album-art")) {
-      // Fetch live data
-      fetchNowPlaying();
+  function startPolling() {
+    if (!document.getElementById("spotify-album-art")) return;
+    fetchNowPlaying();
+    if (intervalId) clearInterval(intervalId);
+    intervalId = window.setInterval(fetchNowPlaying, 15000);
+  }
 
-      if (intervalId) clearInterval(intervalId);
-      // Fetch every 10 seconds for real-time updates
-      intervalId = setInterval(fetchNowPlaying, 10000) as unknown as number;
-    }
-  });
+  startPolling();
+  document.addEventListener("astro:page-load", startPolling);
 
   document.addEventListener("astro:before-preparation", () => {
-    // Clean up interval when navigating away
     if (intervalId) {
       clearInterval(intervalId);
       intervalId = null;

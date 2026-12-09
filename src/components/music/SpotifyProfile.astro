@@ -1,42 +1,68 @@
 ---
 import { getAccessToken } from "../../lib/spotify";
 
+const PROFILE_URL = "https://open.spotify.com/user/315hw5ucgnpf62prautrmshc6kza";
+const FALLBACK_AVATAR =
+  "https://i.scdn.co/image/ab6775700000ee850da0d0d04753b3469e0a0a2f";
+
 let profile = {
-  name: "ness",
-  image: "https://i.scdn.co/image/ab6775700000ee859e4ec9c3f0071a7e721f1462",
-  url: "https://open.spotify.com/user/315hw5ucgnpf62prautrmshc6kza",
+  name: "GouraV",
+  image: FALLBACK_AVATAR,
+  url: PROFILE_URL,
   followers: 5,
 };
 
+let fetchedFromApi = false;
 try {
   const { access_token } = await getAccessToken();
   if (access_token) {
     const res = await fetch("https://api.spotify.com/v1/me", {
       headers: { Authorization: `Bearer ${access_token}` },
+      signal: AbortSignal.timeout(5000),
     });
     if (res.ok) {
       const data = await res.json();
-      profile.name = data.display_name;
-      if (data.images && data.images.length > 0) {
+      if (data.display_name) profile.name = data.display_name;
+      if (Array.isArray(data.images) && data.images.length > 0 && data.images[0]?.url) {
         profile.image = data.images[0].url;
       }
-      if (data.external_urls && data.external_urls.spotify) {
+      if (data.external_urls?.spotify) {
         profile.url = data.external_urls.spotify;
       }
-      if (data.followers) {
+      if (typeof data.followers?.total === "number") {
         profile.followers = data.followers.total;
       }
+      fetchedFromApi = true;
     }
   }
-} catch (e) {
-  console.error("Failed to fetch Spotify profile", e);
+} catch {
+  // Fall through to public OpenGraph fetch
+}
+
+if (!fetchedFromApi) {
+  try {
+    const ogRes = await fetch(PROFILE_URL, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; PortfolioBot/1.0)" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (ogRes.ok) {
+      const html = await ogRes.text();
+      const ogImg = html.match(/property="og:image"\s+content="([^"]+)"/)?.[1];
+      const ogTitle = html.match(/property="og:title"\s+content="([^"]+)"/)?.[1];
+      if (ogImg) profile.image = ogImg;
+      if (ogTitle) profile.name = ogTitle;
+    }
+  } catch {
+    // Keep default fallback
+  }
 }
 ---
 
-<section class="flex w-full h-full">
+<section class="group flex w-full h-full">
   <a
     href={profile.url}
     target="_blank"
+    rel="noopener noreferrer"
     class="flex w-full h-full items-center gap-3 rounded-2xl border border-border/50 bg-linear-to-tr from-background to-muted/5 p-4 shadow-sm transition-all duration-500 hover:border-foreground/30 justify-center"
   >
     <div
@@ -45,6 +71,7 @@ try {
       <img
         src={profile.image}
         alt={profile.name}
+        onerror={`this.onerror=null;this.src='${FALLBACK_AVATAR}';`}
         class="size-full object-cover grayscale transition-all duration-500 group-hover:grayscale-0"
       />
     </div>

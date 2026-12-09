@@ -1,8 +1,15 @@
 ---
+export const prerender = false;
+
 import BaseLayout from "../layouts/BaseLayout.astro";
 import NowPlaying from "../components/music/NowPlaying.astro";
 import SpotifyProfile from "../components/music/SpotifyProfile.astro";
 import Playlists from "../components/music/Playlists.astro";
+
+Astro.response.headers.set(
+  "Cache-Control",
+  "public, s-maxage=60, stale-while-revalidate=300",
+);
 ---
 
 <BaseLayout
