@@ -154,6 +154,7 @@ const displayName = profile.name || "Gourav";
           <span
             id="hero-activity-sep"
             aria-hidden="true"
+            hidden={!spotify?.isPlaying}
             class={spotify?.isPlaying ? "shrink-0 text-subtle/50" : "hidden shrink-0 text-subtle/50"}
           >
             ·
@@ -166,8 +167,9 @@ const displayName = profile.name || "Gourav";
         href={spotify?.songUrl || "https://open.spotify.com"}
         target="_blank"
         rel="noopener noreferrer"
-        class={`inline-flex min-w-0 max-w-full items-center gap-2 transition-colors duration-150 hover:text-foreground sm:max-w-[300px] ${
-          spotify?.isPlaying ? "" : "hidden"
+        hidden={!spotify?.isPlaying}
+        class={`min-w-0 max-w-full items-center gap-2 transition-colors duration-150 hover:text-foreground sm:max-w-[300px] ${
+          spotify?.isPlaying ? "inline-flex" : "hidden"
         }`}
       >
         <span
@@ -514,8 +516,13 @@ const displayName = profile.name || "Gourav";
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!data || !data.isPlaying || !data.title) {
+            spotifyEl.hidden = true;
             spotifyEl.classList.add("hidden");
-            if (sepEl) sepEl.classList.add("hidden");
+            spotifyEl.classList.remove("inline-flex");
+            if (sepEl) {
+              sepEl.hidden = true;
+              sepEl.classList.add("hidden");
+            }
             return;
           }
           spotifyText.textContent = `listening to ${data.title}`;
@@ -525,8 +532,13 @@ const displayName = profile.name || "Gourav";
           if (data.songUrl && /^https?:\/\//i.test(data.songUrl)) {
             spotifyEl.setAttribute("href", data.songUrl);
           }
+          spotifyEl.hidden = false;
           spotifyEl.classList.remove("hidden");
-          if (sepEl) sepEl.classList.remove("hidden");
+          spotifyEl.classList.add("inline-flex");
+          if (sepEl) {
+            sepEl.hidden = false;
+            sepEl.classList.remove("hidden");
+          }
         })
         .catch(() => {});
     }
