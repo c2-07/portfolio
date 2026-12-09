@@ -1,6 +1,6 @@
 const TOKEN_ENDPOINT = `https://accounts.spotify.com/api/token`;
 const NOW_PLAYING_ENDPOINT = `https://api.spotify.com/v1/me/player/currently-playing`;
-const RECENTLY_PLAYED_ENDPOINT = `https://api.spotify.com/v1/me/player/recently-played?limit=1`;
+const RECENTLY_PLAYED_ENDPOINT = `https://api.spotify.com/v1/me/player/recently-played?limit=10`;
 const SPOTIFY_TIMEOUT_MS = 5000;
 
 export interface SpotifyActivity {
@@ -10,6 +10,12 @@ export interface SpotifyActivity {
   album: string;
   albumImageUrl: string;
   songUrl: string;
+  playedAt?: string;
+}
+
+export interface SpotifyOverview {
+  current: SpotifyActivity | null;
+  recentTracks: SpotifyActivity[];
 }
 
 function getSpotifyEnv() {
@@ -70,7 +76,11 @@ export const getNowPlaying = async () => {
   });
 };
 
-function parseTrack(item: any, isPlaying: boolean): SpotifyActivity | null {
+function parseTrack(
+  item: any,
+  isPlaying: boolean,
+  playedAt?: string,
+): SpotifyActivity | null {
   if (!item || !item.name || !Array.isArray(item.artists)) return null;
   const artist = item.artists
     .map((a: { name?: string }) => a?.name)
@@ -81,54 +91,161 @@ function parseTrack(item: any, isPlaying: boolean): SpotifyActivity | null {
     title: String(item.name),
     artist,
     album: item.album?.name || "",
-    albumImageUrl: item.album?.images?.[0]?.url || "",
+    albumImageUrl:
+      item.album?.images?.[1]?.url || item.album?.images?.[0]?.url || "",
     songUrl: item.external_urls?.spotify || "https://open.spotify.com",
+    playedAt,
   };
 }
 
-export async function getSpotifyActivity(): Promise<SpotifyActivity | null> {
+function getDevDummySpotifyOverview(limit: number): SpotifyOverview {
+  const now = Date.now();
+  const tracks: SpotifyActivity[] = [
+    {
+      isPlaying: true,
+      title: "Nights",
+      artist: "Frank Ocean",
+      album: "Blonde",
+      albumImageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c5649add07ed3720be9d5526",
+      songUrl: "https://open.spotify.com/track/7eqoqGkKwgOaWNNHx90uEZ",
+    },
+    {
+      isPlaying: false,
+      title: "Let It Happen",
+      artist: "Tame Impala",
+      album: "Currents",
+      albumImageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e029e1cfc756886ac782e363d79",
+      songUrl: "https://open.spotify.com/track/2X485T9Z5Ly0xyaghN73ed",
+      playedAt: new Date(now - 14 * 60 * 1000).toISOString(),
+    },
+    {
+      isPlaying: false,
+      title: "Instant Crush",
+      artist: "Daft Punk, Julian Casablancas",
+      album: "Random Access Memories",
+      albumImageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e029b9b36b0e22870b9f542d937",
+      songUrl: "https://open.spotify.com/track/2cGxRwrMyEAp8dEbuZaVv6",
+      playedAt: new Date(now - 42 * 60 * 1000).toISOString(),
+    },
+    {
+      isPlaying: false,
+      title: "Midnight City",
+      artist: "M83",
+      album: "Hurry Up, We're Dreaming",
+      albumImageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0290e9adff5f77dd1ff6d24e47",
+      songUrl: "https://open.spotify.com/track/1eyzqe2QqGZUmfcPZtrIyt",
+      playedAt: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      isPlaying: false,
+      title: "Resonance",
+      artist: "HOME",
+      album: "Odyssey",
+      albumImageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02f421e4ca838fe19d8cdf934a",
+      songUrl: "https://open.spotify.com/track/1TuopWDIuDi1553081zvuU",
+      playedAt: new Date(now - 4 * 60 * 60 * 1000).toISOString(),
+    },
+  ];
+  const sliced = tracks.slice(0, limit);
+  return { current: sliced[0] ?? null, recentTracks: sliced };
+}
+
+let lastKnownOverview: SpotifyOverview | null = null;
+
+function fallbackOverview(limit: number): SpotifyOverview {
+  if (!lastKnownOverview || lastKnownOverview.recentTracks.length === 0) {
+    return { current: null, recentTracks: [] };
+  }
+  const tracks = lastKnownOverview.recentTracks
+    .slice(0, limit)
+    .map((t) => ({ ...t, isPlaying: false }));
+  return { current: tracks[0] ?? null, recentTracks: tracks };
+}
+
+export async function getSpotifyOverview(
+  limit = 5,
+): Promise<SpotifyOverview> {
   const { client_id, client_secret, refresh_token } = getSpotifyEnv();
   if (!client_id || !client_secret || !refresh_token) {
-    return null;
+    return import.meta.env?.DEV
+      ? getDevDummySpotifyOverview(limit)
+      : fallbackOverview(limit);
   }
 
   try {
     const token = await getAccessToken();
     const accessToken = token?.access_token;
-    if (!accessToken) return null;
+    if (!accessToken) return fallbackOverview(limit);
 
     const authHeader = { Authorization: `Bearer ${accessToken}` };
 
-    // 1. Check currently playing track
-    const nowRes = await fetch(NOW_PLAYING_ENDPOINT, {
-      headers: authHeader,
-      signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS),
-    });
+    const [nowRes, recentRes] = await Promise.all([
+      fetch(NOW_PLAYING_ENDPOINT, {
+        headers: authHeader,
+        signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS),
+      }).catch(() => null),
+      fetch(RECENTLY_PLAYED_ENDPOINT, {
+        headers: authHeader,
+        signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS),
+      }).catch(() => null),
+    ]);
 
-    if (nowRes.ok && nowRes.status !== 204) {
+    let nowTrack: SpotifyActivity | null = null;
+    if (nowRes && nowRes.ok && nowRes.status !== 204) {
       const nowJson = await nowRes.json();
       if (nowJson?.currently_playing_type === "track" && nowJson?.item) {
-        const parsed = parseTrack(nowJson.item, Boolean(nowJson.is_playing));
-        if (parsed) return parsed;
+        nowTrack = parseTrack(nowJson.item, Boolean(nowJson.is_playing));
       }
     }
 
-    // 2. Fall back to most recently played track
-    const recentRes = await fetch(RECENTLY_PLAYED_ENDPOINT, {
-      headers: authHeader,
-      signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS),
-    });
+    const recentTracks: SpotifyActivity[] = [];
+    const seen = new Set<string>();
 
-    if (recentRes.ok) {
+    // Only pin nowTrack at the top if actively playing; otherwise fall back to recently played
+    if (nowTrack && nowTrack.isPlaying) {
+      recentTracks.push(nowTrack);
+      seen.add(nowTrack.songUrl);
+    }
+
+    if (recentRes && recentRes.ok) {
       const recentJson = await recentRes.json();
-      const firstTrack = recentJson?.items?.[0]?.track;
-      if (firstTrack) {
-        return parseTrack(firstTrack, false);
+      const items = Array.isArray(recentJson?.items) ? recentJson.items : [];
+      for (const entry of items) {
+        if (recentTracks.length >= limit) break;
+        const parsed = parseTrack(entry?.track, false, entry?.played_at);
+        if (!parsed || seen.has(parsed.songUrl)) continue;
+        seen.add(parsed.songUrl);
+        recentTracks.push(parsed);
       }
     }
 
-    return null;
+    // If paused track exists and recently-played was empty, still show the paused track as last listened
+    if (recentTracks.length === 0 && nowTrack) {
+      recentTracks.push({ ...nowTrack, isPlaying: false });
+    }
+
+    if (recentTracks.length === 0) {
+      return fallbackOverview(limit);
+    }
+
+    const result: SpotifyOverview = {
+      current:
+        nowTrack && nowTrack.isPlaying ? nowTrack : (recentTracks[0] ?? null),
+      recentTracks,
+    };
+    lastKnownOverview = result;
+    return result;
   } catch {
-    return null;
+    return fallbackOverview(limit);
   }
+}
+
+export async function getSpotifyActivity(): Promise<SpotifyActivity | null> {
+  const { current } = await getSpotifyOverview(1);
+  return current;
 }
