@@ -115,10 +115,19 @@ const displayName = profile.name || "Gourav";
   <!-- Jaipur, India Live Clock (left) + Last Push & Spotify Activity (right) -->
   <div class="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
     <div class="inline-flex shrink-0 items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[14px] text-foreground">
-      <span class="relative flex size-2">
-        <span class="absolute inline-flex size-full animate-ping rounded-full bg-live opacity-60"></span>
-        <span class="relative inline-flex size-2 rounded-full bg-live"></span>
-      </span>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="size-3.5 shrink-0 text-muted"
+      >
+        <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+        <circle cx="12" cy="10" r="3" />
+      </svg>
       <span class="font-medium">Jaipur, India</span>
       <span aria-hidden="true" class="text-subtle">·</span>
       <span id="ist-clock" class="font-mono text-[13px] text-muted tabular-nums">
