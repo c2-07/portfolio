@@ -10,15 +10,15 @@ const { username, wordmark = "GOURAV" } = Astro.props;
 <footer
   id="giant-username-section"
   aria-label={username}
-  class="relative z-40 mt-10 w-full overflow-x-clip bg-background select-none sm:mt-20"
+  class="relative z-40 mt-24 w-full overflow-x-clip bg-background select-none sm:mt-32"
 >
   <div
     aria-hidden="true"
-    class="pointer-events-none absolute inset-x-0 -top-10 h-10"
+    class="pointer-events-none absolute inset-x-0 -top-12 h-12"
     style="background:linear-gradient(to top, var(--background), transparent)"
   ></div>
   <div class="page">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-5 pb-1 font-mono text-[12px] text-subtle sm:pt-8 sm:pb-2">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-7 pb-2 font-mono text-[12px] text-subtle sm:pt-10 sm:pb-3">
       <div class="flex items-center gap-1.5">
         <span>made by</span>
         <a
