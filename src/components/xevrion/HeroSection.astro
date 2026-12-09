@@ -154,7 +154,7 @@ const displayName = profile.name || "Gourav";
           <span
             id="hero-activity-sep"
             aria-hidden="true"
-            class={spotify ? "text-subtle/50" : "hidden text-subtle/50"}
+            class={spotify?.isPlaying ? "text-subtle/50" : "hidden text-subtle/50"}
           >
             ·
           </span>
@@ -167,7 +167,7 @@ const displayName = profile.name || "Gourav";
         target="_blank"
         rel="noopener noreferrer"
         class={`inline-flex max-w-[260px] items-center gap-2 transition-colors duration-150 hover:text-foreground sm:max-w-[300px] ${
-          spotify ? "" : "hidden"
+          spotify?.isPlaying ? "" : "hidden"
         }`}
       >
         <span
@@ -181,11 +181,7 @@ const displayName = profile.name || "Gourav";
           <span class="eq-bar h-full w-[2px] rounded-full bg-current"></span>
         </span>
         <span id="hero-spotify-text" class="truncate">
-          {
-            spotify
-              ? `${spotify.isPlaying ? "listening to" : "recently played"} ${spotify.title}`
-              : ""
-          }
+          {spotify?.isPlaying ? `listening to ${spotify.title}` : ""}
         </span>
       </a>
     </div>
@@ -531,11 +527,14 @@ const displayName = profile.name || "Gourav";
       fetch("/api/now-playing")
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (!data || !data.title) return;
-          const prefix = data.isPlaying ? "listening to" : "recently played";
-          spotifyText.textContent = `${prefix} ${data.title}`;
+          if (!data || !data.isPlaying || !data.title) {
+            spotifyEl.classList.add("hidden");
+            if (sepEl) sepEl.classList.add("hidden");
+            return;
+          }
+          spotifyText.textContent = `listening to ${data.title}`;
           if (spotifyEq) {
-            spotifyEq.setAttribute("data-playing", data.isPlaying ? "true" : "false");
+            spotifyEq.setAttribute("data-playing", "true");
           }
           if (data.songUrl && /^https?:\/\//i.test(data.songUrl)) {
             spotifyEl.setAttribute("href", data.songUrl);
