@@ -1,0 +1,83 @@
+---
+import type { SpotifyArtist } from "../../lib/spotify";
+
+interface Props {
+  artists: SpotifyArtist[];
+}
+
+const { artists } = Astro.props;
+const countLabel = String(artists.length).padStart(2, "0");
+---
+
+{
+  artists.length > 0 && (
+    <section id="top-artists" class="section scroll-mt-8">
+      <div class="flex items-baseline gap-2 font-mono text-[13px]">
+        <h2 class="lowercase text-muted">Top artists</h2>
+        <span class="text-subtle tabular-nums">
+          <span aria-hidden="true" class="me-2 opacity-60">/</span>{countLabel}
+        </span>
+      </div>
+
+      <ul class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {artists.map((artist) => (
+          <li data-reveal>
+            <a
+              href={artist.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style="--accent:#1DB954"
+              class="spotlight-card group relative isolate flex items-center gap-3 overflow-hidden rounded-[16px] border border-border bg-surface/70 p-3.5 transition-[border-color,background-color,transform] duration-200 ease-(--ease-out) hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-2/70"
+            >
+              <span
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-x-0 top-0 h-px opacity-30 transition-opacity duration-200 group-hover:opacity-100"
+                style="background:linear-gradient(90deg, transparent, #1DB954, transparent)"
+              />
+
+              <div class="size-11 shrink-0 overflow-hidden rounded-full border border-border/70 bg-surface-2">
+                {artist.imageUrl ? (
+                  <img
+                    src={artist.imageUrl}
+                    alt={artist.name}
+                    width="44"
+                    height="44"
+                    loading="lazy"
+                    decoding="async"
+                    class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <span class="flex size-full items-center justify-center font-mono text-[13px] text-subtle">
+                    {artist.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+              </div>
+
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-[14.5px] font-medium tracking-[-0.01em] text-foreground">
+                  {artist.name}
+                </p>
+                <p class="mt-0.5 truncate font-mono text-[11.5px] text-subtle">
+                  {artist.genre}
+                </p>
+              </div>
+
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                class="size-3.5 shrink-0 text-subtle transition-[transform,color] duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+              >
+                <path d="M5 11 11 5M6 5h5v5"></path>
+              </svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

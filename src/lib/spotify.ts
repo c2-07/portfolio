@@ -18,6 +18,13 @@ export interface SpotifyOverview {
   recentTracks: SpotifyActivity[];
 }
 
+export interface SpotifyArtist {
+  name: string;
+  url: string;
+  imageUrl: string;
+  genre: string;
+}
+
 function getSpotifyEnv() {
   const client_id =
     (typeof process !== "undefined" && process.env.SPOTIFY_CLIENT_ID) ||
@@ -248,4 +255,107 @@ export async function getSpotifyOverview(
 export async function getSpotifyActivity(): Promise<SpotifyActivity | null> {
   const { current } = await getSpotifyOverview(1);
   return current;
+}
+
+const TOP_ARTISTS_ENDPOINT = `https://api.spotify.com/v1/me/top/artists`;
+let lastKnownTopArtists: SpotifyArtist[] = [];
+
+function getDevDummyTopArtists(limit: number): SpotifyArtist[] {
+  const artists: SpotifyArtist[] = [
+    {
+      name: "Frank Ocean",
+      url: "https://open.spotify.com/artist/2h93pZq0e7k5yf4dywlkpM",
+      imageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab67616100005174ee3123e593174208f9754fab",
+      genre: "alternative r&b",
+    },
+    {
+      name: "Tame Impala",
+      url: "https://open.spotify.com/artist/5INjqkS1o8h1imAzPqGZBb",
+      imageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab67616100005174e412a782245eb20d9626c601",
+      genre: "psychedelic rock",
+    },
+    {
+      name: "Daft Punk",
+      url: "https://open.spotify.com/artist/4tZwfgrHOc3mvqYlEYSvVi",
+      imageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab67616100005174d3aa7cc0e419b6c459b08e8e",
+      genre: "french house",
+    },
+    {
+      name: "The Weeknd",
+      url: "https://open.spotify.com/artist/1Xyo4u8uXC1ZmMpatF05PJ",
+      imageUrl:
+        "https://image-cdn-fa.spotifycdn.com/image/ab67616100005174c1719ac9e6a75c1c25835018",
+      genre: "r&b",
+    },
+    {
+      name: "Ariana Grande",
+      url: "https://open.spotify.com/artist/66CXWjxzNUsdJxJ2JdwvnR",
+      imageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab6761610000517468412f2d0177a9ebc265ff58",
+      genre: "pop",
+    },
+    {
+      name: "Taylor Swift",
+      url: "https://open.spotify.com/artist/06HL4z0CvFAxyc27GXpf02",
+      imageUrl:
+        "https://image-cdn-ak.spotifycdn.com/image/ab6761610000517412184bdd29403de54cb9d9c7",
+      genre: "pop",
+    },
+  ];
+  return artists.slice(0, limit);
+}
+
+export async function getTopArtists(limit = 6): Promise<SpotifyArtist[]> {
+  const { client_id, client_secret, refresh_token } = getSpotifyEnv();
+  if (!client_id || !client_secret || !refresh_token) {
+    return import.meta.env?.DEV
+      ? getDevDummyTopArtists(limit)
+      : lastKnownTopArtists.slice(0, limit);
+  }
+
+  try {
+    const token = await getAccessToken();
+    const accessToken = token?.access_token;
+    if (!accessToken) return lastKnownTopArtists.slice(0, limit);
+
+    const authHeader = { Authorization: `Bearer ${accessToken}` };
+
+    for (const range of ["short_term", "medium_term"] as const) {
+      const res = await fetch(
+        `${TOP_ARTISTS_ENDPOINT}?time_range=${range}&limit=${limit}`,
+        {
+          headers: authHeader,
+          signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS),
+        },
+      );
+      if (!res.ok) continue;
+      const json = await res.json();
+      const items = Array.isArray(json?.items) ? json.items : [];
+      if (items.length === 0) continue;
+
+      const parsed: SpotifyArtist[] = items
+        .filter((a: any) => a?.name)
+        .map((a: any) => ({
+          name: String(a.name),
+          url: a.external_urls?.spotify || "https://open.spotify.com",
+          imageUrl: a.images?.[1]?.url || a.images?.[0]?.url || "",
+          genre:
+            Array.isArray(a.genres) && a.genres[0]
+              ? String(a.genres[0]).toLowerCase()
+              : "artist",
+        }));
+
+      if (parsed.length > 0) {
+        lastKnownTopArtists = parsed;
+        return parsed.slice(0, limit);
+      }
+    }
+
+    return lastKnownTopArtists.slice(0, limit);
+  } catch {
+    return lastKnownTopArtists.slice(0, limit);
+  }
 }
