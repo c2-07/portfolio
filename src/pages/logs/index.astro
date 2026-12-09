@@ -1,42 +1,76 @@
 ---
-import BaseLayout from "../../layouts/BaseLayout.astro";
-import LogPostCard from "../../components/ui/LogPostCard.astro";
-import TerminalHeading from "../../components/ui/TerminalHeading.astro";
-
 import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
 
-// INFO: getCollection => promise<Post[]> (async)
 const posts = (await getCollection("blog")).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
 );
+
+function formatPostDate(date: Date): string {
+  const mon = date.toLocaleDateString("en-US", { month: "short" });
+  const yr = String(date.getFullYear()).slice(-2);
+  return `${mon} '${yr}`;
+}
+
+function estimateReadTime(body?: string): string {
+  if (!body) return "3 min";
+  const words = body.trim().split(/\s+/).length;
+  const mins = Math.max(1, Math.round(words / 200));
+  return `${mins} min`;
+}
+
+const countLabel = String(posts.length).padStart(2, "0");
 ---
 
 <BaseLayout
-  title="gourav | logs"
-  description="My thoughts, tutorials, and articles on systems programming."
+  title="Writing"
+  description="Technical notes, systems essays, and logs."
+  breadcrumb={[{ label: "writing" }]}
 >
-  <main class="group mx-auto mb-8 w-full flex-1 space-y-8 text-foreground/80">
-    <TerminalHeading command="logs" size="text-2xl" />
-
-    <div class="space-y-4">
-      {
-        posts.map((post) => {
-          const date = new Date(post.data.pubDate).toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            year: "numeric"
-          });
-          return (
-            <LogPostCard
-              name={post.data.title}
-              description={post.data.description}
-              date={date}
-              tags={post.data.tags || []}
-              link={`/logs/${post.id}`}
-            />
-          );
-        })
-      }
+  <main class="page flex-1 pt-12 pb-24 sm:pt-16">
+    <div class="flex items-baseline gap-2 font-mono text-[12px]">
+      <h1 class="lowercase text-muted">Writing</h1>
+      <span class="text-subtle tabular-nums">
+        <span aria-hidden="true" class="me-2 opacity-60">/</span>{countLabel}
+      </span>
     </div>
+
+    <ul class="mt-4 flex flex-col [@media(hover:hover)_and_(pointer:fine)]:[&:has(>li:hover)>li:not(:hover)]:opacity-45">
+      {
+        posts.map((post) => (
+          <li class="transition-opacity duration-200 ease-(--ease-out)">
+            <a
+              class="group grid grid-cols-[4.5rem_1fr] items-baseline gap-3 py-2.5"
+              href={`/logs/${post.id}`}
+            >
+              <span class="grid font-mono text-[12px] tabular-nums">
+                <time
+                  datetime={post.data.pubDate.toISOString().slice(0, 10)}
+                  class="col-start-1 row-start-1 text-subtle transition-[color,opacity,filter,transform] duration-150 ease-(--ease-out) group-hover:text-muted [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:blur-[2px]"
+                >
+                  {formatPostDate(post.data.pubDate)}
+                </time>
+                <span
+                  aria-hidden="true"
+                  class="col-start-1 row-start-1 translate-y-0.5 text-muted opacity-0 blur-[2px] transition-[opacity,filter,transform] duration-150 ease-(--ease-out) [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-y-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:blur-none"
+                >
+                  {estimateReadTime(post.body)}
+                </span>
+              </span>
+              <span class="min-w-0">
+                <span class="block text-[15px] leading-[1.5] text-foreground underline decoration-transparent decoration-1 underline-offset-4 transition-[text-decoration-color] duration-150 group-hover:decoration-border-strong">
+                  {post.data.title}
+                </span>
+                {post.data.description && (
+                  <span class="mt-0.5 block text-[13px] text-muted">
+                    {post.data.description}
+                  </span>
+                )}
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
   </main>
 </BaseLayout>

@@ -1,48 +1,82 @@
 ---
 import { type CollectionEntry } from "astro:content";
-import TagList from "../components/ui/TagList.astro";
 import BaseLayout from "./BaseLayout.astro";
-import TerminalHeading from "../components/ui/TerminalHeading.astro";
-import GradientDivider from "../components/ui/GradientDivider.astro";
-import BackLink from "../components/ui/BackLink.astro";
-import FormattedDate from "../components/ui/FormattedDate.astro";
 
 type Props = CollectionEntry<"blog">["data"];
 const { title, description, pubDate, updatedDate, tags } = Astro.props;
+
+const formattedDate = pubDate.toLocaleDateString("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 ---
 
-<BaseLayout title={title} description={description}>
-  <main class="group mx-auto mb-16 w-full flex-1 space-y-8 text-foreground/80">
-    <div class="mb-4">
-      <BackLink href="/logs" command="cd logs/.." />
-    </div>
+<BaseLayout
+  title={title}
+  description={description}
+  breadcrumb={[
+    { label: "writing", href: "/logs" },
+    { label: title.toLowerCase() },
+  ]}
+>
+  <main class="page flex-1 pt-10 pb-24">
     <article>
-      <header class="mb-8">
-        <TerminalHeading
-          command={`cat ${title.toLowerCase().replace(/\s+/g, "-")}.md`}
-          level="h1"
-          size="text-3xl"
-        />
-        <div class="mt-4 flex items-center space-x-4 text-sm text-muted">
-          <FormattedDate date={pubDate} />
+      <header class="mb-10">
+        <a
+          href="/logs"
+          class="press mb-6 inline-flex items-center gap-1.5 font-mono text-[12px] text-subtle hover:text-foreground"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-3"
+          >
+            <path d="M12.5 8h-9M7 4.5 3.5 8 7 11.5"></path>
+          </svg>
+          all writing
+        </a>
+        <h1 class="text-[26px] font-medium tracking-[-0.02em] text-foreground sm:text-[30px]">
+          {title}
+        </h1>
+        {
+          description && (
+            <p class="mt-2 text-[15px] leading-[1.6] text-muted">{description}</p>
+          )
+        }
+        <div class="mt-4 flex flex-wrap items-center gap-3 font-mono text-[12px] text-subtle">
+          <time datetime={pubDate.toISOString()}>{formattedDate}</time>
           {
             updatedDate && (
-              <span class="italic text-muted/70">
-                (Updated: <FormattedDate date={updatedDate} />)
+              <span>
+                · updated{" "}
+                {updatedDate.toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })}
               </span>
             )
           }
-        </div>
-        <div class="mt-4">
-          <TagList tags={tags} />
+          {
+            tags && tags.length > 0 && (
+              <div class="flex flex-wrap gap-1.5">
+                {tags.map((tag) => (
+                  <span class="rounded-full bg-surface px-2 py-0.5 text-[11px] text-muted">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )
+          }
         </div>
       </header>
 
-      <GradientDivider class="my-8" />
-
-      <div
-        class="markdown-content space-y-6 text-[1rem] leading-8 text-foreground/80"
-      >
+      <div class="prose-post space-y-5 text-[15px] leading-[1.75] text-prose">
         <slot />
       </div>
     </article>
@@ -50,92 +84,99 @@ const { title, description, pubDate, updatedDate, tags } = Astro.props;
 </BaseLayout>
 
 <style is:global>
-  .markdown-content h1,
-  .markdown-content h2,
-  .markdown-content h3,
-  .markdown-content h4 {
-    color: var(--color-foreground);
-    font-weight: 600;
-    margin-top: 2.5rem;
-    margin-bottom: 1rem;
+  .prose-post h1,
+  .prose-post h2,
+  .prose-post h3,
+  .prose-post h4 {
+    color: var(--foreground);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    margin-top: 2.25rem;
+    margin-bottom: 0.75rem;
     line-height: 1.3;
   }
-  .markdown-content h1 {
-    font-size: 2.25rem;
-  }
-  .markdown-content h2 {
-    font-size: 1.875rem;
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: 0.5rem;
-  }
-  .markdown-content h3 {
+  .prose-post h1 {
     font-size: 1.5rem;
   }
-  .markdown-content a {
-    color: var(--color-accent);
+  .prose-post h2 {
+    font-size: 1.25rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .prose-post h3 {
+    font-size: 1.1rem;
+  }
+  .prose-post a {
+    color: var(--foreground);
     text-decoration: underline;
-    text-underline-offset: 4px;
-    transition: opacity 0.2s;
+    text-underline-offset: 3px;
+    text-decoration-color: color-mix(in srgb, var(--foreground) 30%, transparent);
+    transition: text-decoration-color 0.15s var(--ease-out);
   }
-  .markdown-content a:hover {
-    opacity: 0.8;
+  .prose-post a:hover {
+    text-decoration-color: var(--foreground);
   }
-  .markdown-content p {
-    margin-bottom: 1.25rem;
-  }
-  .markdown-content ul {
+  .prose-post ul {
     list-style-type: disc;
-    padding-left: 1.5rem;
-    margin-bottom: 1.25rem;
+    padding-left: 1.35rem;
   }
-  .markdown-content ol {
+  .prose-post ol {
     list-style-type: decimal;
-    padding-left: 1.5rem;
-    margin-bottom: 1.25rem;
+    padding-left: 1.35rem;
   }
-  .markdown-content li {
-    margin-bottom: 0.5rem;
+  .prose-post li {
+    margin-bottom: 0.4rem;
   }
-  .markdown-content code {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    padding: 0.2rem 0.4rem;
-    border-radius: 0.375rem;
-    font-size: 0.875em;
-    font-family: inherit; /* using the global font-mono */
+  .prose-post code {
+    font-family: var(--font-mono);
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.15rem 0.35rem;
+    border-radius: 6px;
+    font-size: 0.85em;
   }
-  .markdown-content pre {
-    background-color: #0d0d0d !important; /* GitHub dark dim */
-    border: 1px solid var(--color-border);
-    padding: 1.25rem;
-    border-radius: 0.5rem;
+  .prose-post pre {
+    background-color: var(--surface) !important;
+    border: 1px solid var(--border);
+    padding: 1rem 1.25rem;
+    border-radius: 12px;
     overflow-x: auto;
-    margin-top: 1.5rem;
-    margin-bottom: 1.5rem;
+    margin: 1.5rem 0;
   }
-  .markdown-content pre code {
-    background-color: transparent;
+  .prose-post pre code {
+    background: transparent;
     border: none;
     padding: 0;
-    font-size: 0.875em;
-    color: #e0e7ee;
+    font-size: 0.85em;
   }
-  .markdown-content blockquote {
-    border-left: 4px solid var(--color-foreground);
+  .prose-post blockquote {
+    border-left: 2px solid var(--border-strong);
     padding-left: 1rem;
-    color: var(--color-muted);
+    color: var(--muted);
     font-style: italic;
-    margin-bottom: 1.25rem;
-    background-color: var(--color-surface);
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-    border-radius: 0 0.5rem 0.5rem 0;
   }
-  .markdown-content img {
+  .prose-post img {
     max-width: 100%;
     height: auto;
-    border-radius: 0.5rem;
-    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    outline: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+    outline-offset: -1px;
     margin: 1.5rem 0;
+  }
+  .prose-post table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 1.5rem 0;
+  }
+  .prose-post th,
+  .prose-post td {
+    border-bottom: 1px solid var(--border);
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+  }
+  .prose-post th {
+    color: var(--foreground);
+    font-weight: 500;
   }
 </style>
