@@ -1,0 +1,330 @@
+---
+import type { ContributionsData, ContributionDay } from "../../lib/github";
+
+interface Props {
+  contributions: ContributionsData;
+  username: string;
+  githubUrl: string;
+}
+
+const { contributions, username, githubUrl } = Astro.props;
+
+// Group days into Sunday-aligned weeks (columns of 7 rows: Sun=0..Sat=6)
+const weeks: (ContributionDay | null)[][] = [];
+if (contributions.days.length > 0) {
+  let currentWeek: (ContributionDay | null)[] = Array(7).fill(null);
+  for (const day of contributions.days) {
+    const dow = new Date(`${day.date}T00:00:00Z`).getUTCDay();
+    if (dow === 0 && currentWeek.some((x) => x !== null)) {
+      weeks.push(currentWeek);
+      currentWeek = Array(7).fill(null);
+    }
+    currentWeek[dow] = day;
+  }
+  if (currentWeek.some((x) => x !== null)) {
+    weeks.push(currentWeek);
+  }
+}
+
+// Compute month label positions (column index * 13px)
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+const monthLabels: { label: string; leftPx: number }[] = [];
+let lastMonth = -1;
+const CELL_PITCH = 13;
+weeks.forEach((week, wIdx) => {
+  const firstDay = week.find((d) => d !== null);
+  if (!firstDay) return;
+  const m = new Date(`${firstDay.date}T00:00:00Z`).getUTCMonth();
+  if (m !== lastMonth) {
+    // Avoid overlapping labels too close together
+    const leftPx = wIdx * CELL_PITCH;
+    if (
+      monthLabels.length === 0 ||
+      leftPx - monthLabels[monthLabels.length - 1].leftPx >= 26
+    ) {
+      monthLabels.push({ label: MONTHS[m], leftPx });
+    }
+    lastMonth = m;
+  }
+});
+
+function formatFullDate(dateStr: string): string {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  return d.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+const gridWidthPx = Math.max(1, weeks.length) * CELL_PITCH + 8;
+---
+
+<section id="contributions" class="page section scroll-mt-8">
+  <div class="flex items-baseline gap-2 font-mono text-[13px]">
+    <h2 class="lowercase text-muted">Contributions</h2>
+    <span class="text-subtle tabular-nums">
+      <span aria-hidden="true" class="me-2 opacity-60">/</span>
+      {contributions.total.toLocaleString("en-US")} in the last year
+    </span>
+    <div class="ms-auto font-sans text-[14px] text-subtle">
+      <a
+        href={githubUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="press rounded-md hover:text-foreground"
+      >
+        @{username}
+      </a>
+    </div>
+  </div>
+
+  <div class="mt-4">
+    <div id="contrib-wrapper" class="relative flex w-fit max-w-full text-xs text-muted">
+      <!-- Day-of-week labels -->
+      <div aria-hidden="true" class="mt-[23px] mr-[6px] flex shrink-0 flex-col font-mono text-[10px] text-subtle">
+        <span style="height:13px;line-height:10px"></span>
+        <span style="height:13px;line-height:10px">Mon</span>
+        <span style="height:13px;line-height:10px"></span>
+        <span style="height:13px;line-height:10px">Wed</span>
+        <span style="height:13px;line-height:10px"></span>
+        <span style="height:13px;line-height:10px">Fri</span>
+        <span style="height:13px;line-height:10px"></span>
+      </div>
+
+      <!-- Scrollable / responsive heatmap -->
+      <div class="min-w-0 flex-1 overflow-x-auto px-[3px] pt-[3px] pb-2">
+        <div style={`width:${gridWidthPx}px`}>
+          <!-- Month labels -->
+          <div aria-hidden="true" class="relative h-5 font-mono text-[10px] text-subtle">
+            {
+              monthLabels.map((m) => (
+                <span class="absolute top-0 leading-none" style={`left:${m.leftPx}px`}>
+                  {m.label}
+                </span>
+              ))
+            }
+          </div>
+
+          <!-- 7 rows x N weeks grid -->
+          <div
+            id="contrib-grid"
+            role="grid"
+            aria-label={`Contributions over the last ${weeks.length} weeks`}
+            data-cols={weeks.length}
+            class="flex flex-col gap-[3px]"
+          >
+            {
+              [0, 1, 2, 3, 4, 5, 6].map((rowIdx) => (
+                <div role="row" class="flex gap-[3px]">
+                  {weeks.map((week, colIdx) => {
+                    const day = week[rowIdx];
+                    if (!day) {
+                      return (
+                        <div
+                          role="presentation"
+                          style="width:10px;height:10px"
+                        />
+                      );
+                    }
+                    const tip =
+                      day.count === 0
+                        ? `No contributions on ${formatFullDate(day.date)}`
+                        : `${day.count} contribution${day.count === 1 ? "" : "s"} on ${formatFullDate(day.date)}`;
+                    return (
+                      <div
+                        role="gridcell"
+                        aria-label={tip}
+                        data-row={rowIdx}
+                        data-col={colIdx}
+                        data-level={day.level}
+                        data-tip={tip}
+                        class="contrib-cell rounded-[2px] transition-colors duration-150"
+                        style={`width:10px;height:10px;background-color:var(--grid-cell-${day.level})`}
+                      />
+                    );
+                  })}
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating tooltip -->
+      <div
+        id="contrib-tooltip"
+        aria-hidden="true"
+        class="pointer-events-none invisible absolute top-0 left-0 z-20 rounded-md bg-foreground px-2 py-1 text-[12px] font-medium whitespace-nowrap text-background opacity-0 shadow-raised transition-[opacity] duration-100"
+      >
+      </div>
+    </div>
+
+    <!-- Play Conway's Game of Life button -->
+    <div class="mt-3 flex min-h-[28px] flex-wrap items-center gap-x-3 gap-y-1">
+      <button
+        id="contrib-life-btn"
+        type="button"
+        class="press -my-1 -ms-1.5 inline-flex min-h-[28px] cursor-pointer items-center gap-1.5 rounded-md px-1.5 font-mono text-[12px] text-subtle transition-colors duration-150 hover:text-foreground"
+      >
+        <svg
+          id="contrib-life-icon"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path>
+        </svg>
+        <span id="contrib-life-label">play life on my year</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (function () {
+    const wrapper = document.getElementById("contrib-wrapper");
+    const grid = document.getElementById("contrib-grid");
+    const tooltip = document.getElementById("contrib-tooltip");
+    const lifeBtn = document.getElementById("contrib-life-btn");
+    const lifeLabel = document.getElementById("contrib-life-label");
+    if (!wrapper || !grid || !tooltip) return;
+
+    const cells = Array.from(grid.querySelectorAll(".contrib-cell"));
+    const cols = parseInt(grid.getAttribute("data-cols") || "53", 10);
+    const rows = 7;
+
+    // Delegated hover tooltip with dynamic width clamping
+    grid.addEventListener("mouseover", (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      const cell = target.closest(".contrib-cell");
+      if (!cell) return;
+      const text = cell.getAttribute("data-tip");
+      if (!text) return;
+      tooltip.textContent = text;
+      const wRect = wrapper.getBoundingClientRect();
+      const cRect = cell.getBoundingClientRect();
+      const tipWidth = tooltip.offsetWidth || 180;
+      const maxLeft = Math.max(0, wRect.width - tipWidth);
+      const rawLeft = cRect.left - wRect.left + cRect.width / 2 - tipWidth / 2;
+      const x = Math.max(0, Math.min(maxLeft, rawLeft));
+      const y = cRect.top - wRect.top - 32;
+      tooltip.style.transform = `translate(${x}px, ${y}px)`;
+      tooltip.classList.remove("invisible", "opacity-0");
+      tooltip.classList.add("opacity-100");
+    });
+
+    grid.addEventListener("mouseout", (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (!target.closest(".contrib-cell")) return;
+      tooltip.classList.add("invisible", "opacity-0");
+      tooltip.classList.remove("opacity-100");
+    });
+
+    // Conway's Game of Life on the contribution grid
+    let timer = null;
+    let board = null;
+    const cellMap = new Map();
+    cells.forEach((c) => {
+      const r = parseInt(c.getAttribute("data-row") || "0", 10);
+      const col = parseInt(c.getAttribute("data-col") || "0", 10);
+      cellMap.set(`${r},${col}`, c);
+    });
+
+    function resetGrid() {
+      cells.forEach((c) => {
+        const lvl = c.getAttribute("data-level") || "0";
+        c.style.backgroundColor = `var(--grid-cell-${lvl})`;
+      });
+    }
+
+    function stepLife() {
+      if (!board) return;
+      const next = Array.from({ length: rows }, () => Array(cols).fill(0));
+      let alive = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          let neighbors = 0;
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const nr = (r + dr + rows) % rows;
+              const nc = (c + dc + cols) % cols;
+              neighbors += board[nr][nc];
+            }
+          }
+          if (board[r][c] === 1) {
+            next[r][c] = neighbors === 2 || neighbors === 3 ? 1 : 0;
+          } else {
+            next[r][c] = neighbors === 3 ? 1 : 0;
+          }
+          alive += next[r][c];
+        }
+      }
+      board = next;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const el = cellMap.get(`${r},${c}`);
+          if (!el) continue;
+          el.style.backgroundColor = board[r][c]
+            ? "var(--live)"
+            : "var(--grid-cell-0)";
+        }
+      }
+      if (alive === 0 && timer) {
+        clearInterval(timer);
+        timer = null;
+        resetGrid();
+        if (lifeLabel) lifeLabel.textContent = "play life on my year";
+      }
+    }
+
+    if (lifeBtn) {
+      lifeBtn.addEventListener("click", () => {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+          board = null;
+          resetGrid();
+          if (lifeLabel) lifeLabel.textContent = "play life on my year";
+        } else {
+          board = Array.from({ length: rows }, (_, r) =>
+            Array.from({ length: cols }, (_, c) => {
+              const el = cellMap.get(`${r},${c}`);
+              if (!el) return 0;
+              return parseInt(el.getAttribute("data-level") || "0", 10) > 0
+                ? 1
+                : 0;
+            }),
+          );
+          if (lifeLabel) lifeLabel.textContent = "stop life";
+          stepLife();
+          timer = setInterval(stepLife, 220);
+        }
+      });
+    }
+  })();
+</script>
