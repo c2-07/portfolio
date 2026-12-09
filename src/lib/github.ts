@@ -432,59 +432,93 @@ async function fetchPinnedRepos(username: string): Promise<PinnedRepo[]> {
   }
 }
 
+function parseContributionCells(html: string): Map<string, ContributionDay> {
+  const countById = new Map<string, number>();
+  const tooltipRegex =
+    /<tool-tip[^>]*for="([^"]+)"[^>]*>([\s\S]*?)<\/tool-tip>/g;
+  let tm: RegExpExecArray | null;
+  while ((tm = tooltipRegex.exec(html)) !== null) {
+    const id = tm[1];
+    const text = tm[2].trim();
+    const numMatch = text.match(/^(\d+)\s+contribution/i);
+    countById.set(id, numMatch ? parseInt(numMatch[1], 10) : 0);
+  }
+
+  const dayMap = new Map<string, ContributionDay>();
+  const tdRegex = /<td[^>]*data-date="(\d{4}-\d{2}-\d{2})"[^>]*>/g;
+  let m: RegExpExecArray | null;
+  while ((m = tdRegex.exec(html)) !== null) {
+    const tag = m[0];
+    const date = m[1];
+    const levelStr = tag.match(/data-level="(\d)"/)?.[1] || "0";
+    const id = tag.match(/id="([^"]+)"/)?.[1] || "";
+    const level = Math.min(4, Math.max(0, parseInt(levelStr, 10))) as
+      | 0
+      | 1
+      | 2
+      | 3
+      | 4;
+    const count = countById.has(id)
+      ? (countById.get(id) ?? 0)
+      : level === 0
+        ? 0
+        : level * 2;
+    dayMap.set(date, { date, count, level });
+  }
+  return dayMap;
+}
+
+function getDateInTimeZone(timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 async function fetchContributions(
   username: string,
 ): Promise<ContributionsData> {
   try {
-    const res = await fetchWithTimeout(
-      `https://github.com/users/${username}/contributions`,
-      {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; PortfolioBot/1.0)" },
-      },
-    );
-    if (!res.ok) throw new Error(`Contributions HTTP ${res.status}`);
-    const html = await res.text();
+    const headers = {
+      "User-Agent": "Mozilla/5.0 (compatible; PortfolioBot/1.0)",
+    };
+    const utcToday = getDateInTimeZone("UTC");
+    const istToday = getDateInTimeZone("Asia/Kolkata");
+
+    const [rollingRes, istRes] = await Promise.all([
+      fetchWithTimeout(`https://github.com/users/${username}/contributions`, {
+        headers,
+      }),
+      istToday > utcToday
+        ? fetchWithTimeout(
+            `https://github.com/users/${username}/contributions?to=${istToday}`,
+            { headers },
+          ).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    if (!rollingRes.ok) throw new Error(`Contributions HTTP ${rollingRes.status}`);
+    const html = await rollingRes.text();
 
     const totalMatch = html.match(
       /([\d,]+)\s+contributions?\s+in\s+the\s+last\s+year/i,
     );
-    const total = totalMatch
-      ? parseInt(totalMatch[1].replace(/,/g, ""), 10)
-      : 0;
+    let total = totalMatch ? parseInt(totalMatch[1].replace(/,/g, ""), 10) : 0;
 
-    // Parse tooltip counts mapped by cell id
-    const countById = new Map<string, number>();
-    const tooltipRegex =
-      /<tool-tip[^>]*for="([^"]+)"[^>]*>([\s\S]*?)<\/tool-tip>/g;
-    let tm: RegExpExecArray | null;
-    while ((tm = tooltipRegex.exec(html)) !== null) {
-      const id = tm[1];
-      const text = tm[2].trim();
-      const numMatch = text.match(/^(\d+)\s+contribution/i);
-      countById.set(id, numMatch ? parseInt(numMatch[1], 10) : 0);
-    }
+    const dayMap = parseContributionCells(html);
 
-    // Parse every contribution cell (td with data-date and data-level)
-    const dayMap = new Map<string, ContributionDay>();
-    const tdRegex = /<td[^>]*data-date="(\d{4}-\d{2}-\d{2})"[^>]*>/g;
-    let m: RegExpExecArray | null;
-    while ((m = tdRegex.exec(html)) !== null) {
-      const tag = m[0];
-      const date = m[1];
-      const levelStr = tag.match(/data-level="(\d)"/)?.[1] || "0";
-      const id = tag.match(/id="([^"]+)"/)?.[1] || "";
-      const level = Math.min(4, Math.max(0, parseInt(levelStr, 10))) as
-        | 0
-        | 1
-        | 2
-        | 3
-        | 4;
-      const count = countById.has(id)
-        ? (countById.get(id) ?? 0)
-        : level === 0
-          ? 0
-          : level * 2;
-      dayMap.set(date, { date, count, level });
+    // Between 00:00 and 05:30 IST, IST is 1 day ahead of GitHub's default UTC calendar.
+    // Merge the IST today cell so midnight-to-dawn pushes appear on today's IST date immediately.
+    if (istRes && istRes.ok) {
+      const istHtml = await istRes.text();
+      const istMap = parseContributionCells(istHtml);
+      const istDay = istMap.get(istToday);
+      if (istDay && !dayMap.has(istToday)) {
+        dayMap.set(istToday, istDay);
+        if (total > 0) total += istDay.count;
+      }
     }
 
     const days = [...dayMap.values()].sort((a, b) =>
