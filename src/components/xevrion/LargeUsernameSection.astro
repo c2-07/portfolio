@@ -105,19 +105,19 @@ const { username, wordmark = "GOURAV" } = Astro.props;
       ctx.clearRect(0, 0, w, h);
 
       const isLight = document.documentElement.classList.contains("light");
-      const fontFamily =
-        getComputedStyle(document.documentElement).fontFamily ||
-        '"Geist", system-ui, sans-serif';
+      const fontFamily = '"Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
 
       let fontSize = Math.min(w * 0.24, 340);
-      ctx.font = `700 ${fontSize}px ${fontFamily}`;
+      if ("letterSpacing" in ctx) ctx.letterSpacing = "-0.045em";
+      ctx.font = `800 ${fontSize}px ${fontFamily}`;
       const measured = ctx.measureText(text).width;
       const targetWidth = Math.min(w * 0.92, 1360);
       if (measured > 0) {
         fontSize = Math.min(340, fontSize * (targetWidth / measured));
       }
 
-      ctx.font = `700 ${fontSize}px ${fontFamily}`;
+      if ("letterSpacing" in ctx) ctx.letterSpacing = "-0.045em";
+      ctx.font = `800 ${fontSize}px ${fontFamily}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
