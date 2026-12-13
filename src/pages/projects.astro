@@ -9,6 +9,7 @@ import {
   fetchAllPublicRepos,
   formatStarCount,
 } from "../lib/github";
+import { buildCanonicalUrl, getBaseUrl } from "../lib/seo";
 
 Astro.response.headers.set(
   "Cache-Control",
@@ -120,12 +121,41 @@ const moreLanguages = Array.from(moreLangCounts.values()).sort(
 
 const featuredCount = String(featuredProjects.length).padStart(2, "0");
 const otherCount = String(otherRepos.length).padStart(2, "0");
+
+const baseUrl = getBaseUrl(Astro.site);
+const pageUrl = buildCanonicalUrl("/projects", Astro.site);
+const projectsJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: `Projects — ${github.profile.name} (${github.profile.login})`,
+  description:
+    "Pinned repositories and open source projects built by Gourav (c2-07).",
+  url: pageUrl,
+  author: { "@id": `${baseUrl}/#person` },
+  mainEntity: {
+    "@type": "ItemList",
+    itemListElement: featuredProjects.map((repo, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      item: {
+        "@type": "SoftwareSourceCode",
+        name: repo.name,
+        description: repo.description,
+        codeRepository: `https://github.com/${repo.fullName}`,
+        url: repo.homepageUrl || `https://github.com/${repo.fullName}`,
+        programmingLanguage: repo.language || undefined,
+        author: { "@id": `${baseUrl}/#person` },
+      },
+    })),
+  },
+};
 ---
 
 <BaseLayout
-  title={`Projects — ${github.profile.name}`}
-  description="Pinned repositories and open source projects built by Gourav."
+  title={`Projects — ${github.profile.name} (${github.profile.login})`}
+  description="Pinned repositories and open source software projects built by Gourav (c2-07) in C, C++, Go, Python, Rust, and TypeScript."
   breadcrumb={[{ label: "projects" }]}
+  jsonLd={projectsJsonLd}
 >
   <main class="flex flex-1 flex-col pb-4">
     <header class="page flex flex-col gap-2 pt-12 pb-6 sm:pt-16">

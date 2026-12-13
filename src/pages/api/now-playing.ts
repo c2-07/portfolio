@@ -16,6 +16,7 @@ export const GET: APIRoute = async () => {
         headers: {
           "Content-Type": "application/json",
           "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+          "X-Robots-Tag": "noindex, nofollow",
         },
       });
     }
@@ -29,6 +30,7 @@ export const GET: APIRoute = async () => {
       headers: {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
       },
     });
   } catch (error) {
@@ -41,6 +43,7 @@ export const GET: APIRoute = async () => {
       headers: {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
       },
     });
   }

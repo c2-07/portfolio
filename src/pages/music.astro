@@ -9,6 +9,7 @@ import Playlists from "../components/music/Playlists.astro";
 import LargeUsernameSection from "../components/sections/LargeUsernameSection.astro";
 import { getSpotifyActivity } from "../lib/spotify";
 import { GITHUB_USERNAME } from "../lib/github";
+import { AUTHOR } from "../lib/seo";
 
 Astro.response.headers.set(
   "Cache-Control",
@@ -19,8 +20,8 @@ const currentTrack = await getSpotifyActivity();
 ---
 
 <BaseLayout
-  title="Music — GouraV"
-  description="Live Spotify listening activity and public playlists."
+  title={`Music — ${AUTHOR.name} (${AUTHOR.handle})`}
+  description="Live Spotify listening activity, top artists, and public playlists curated by Gourav (c2-07)."
   breadcrumb={[{ label: "music" }]}
 >
   <main class="flex flex-1 flex-col pb-4">

@@ -2,10 +2,18 @@
 import { type CollectionEntry } from "astro:content";
 import type { MarkdownHeading } from "astro";
 import BaseLayout from "./BaseLayout.astro";
+import {
+  AUTHOR,
+  DEFAULT_OG_IMAGE,
+  buildCanonicalUrl,
+  getBaseUrl,
+  resolveAbsoluteUrl,
+} from "../lib/seo";
 
 type Props = CollectionEntry<"blog">["data"] & {
   headings?: MarkdownHeading[];
   readTime?: string;
+  wordCount?: number;
 };
 
 const {
@@ -16,6 +24,7 @@ const {
   tags,
   headings = [],
   readTime,
+  wordCount,
 } = Astro.props;
 
 const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
@@ -25,11 +34,51 @@ const formattedDate = pubDate.toLocaleDateString("en-US", {
   day: "numeric",
   year: "numeric",
 });
+
+const baseUrl = getBaseUrl(Astro.site);
+const postUrl = buildCanonicalUrl(Astro.url.pathname, Astro.site);
+const imageUrl = resolveAbsoluteUrl(DEFAULT_OG_IMAGE, Astro.site);
+
+const articleJsonLd: Record<string, unknown> = {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  headline: title,
+  description,
+  url: postUrl,
+  mainEntityOfPage: {
+    "@type": "WebPage",
+    "@id": postUrl,
+  },
+  image: imageUrl,
+  datePublished: pubDate.toISOString(),
+  dateModified: (updatedDate ?? pubDate).toISOString(),
+  inLanguage: "en-US",
+  keywords: tags && tags.length > 0 ? tags.join(", ") : undefined,
+  wordCount: wordCount || undefined,
+  author: {
+    "@type": "Person",
+    "@id": `${baseUrl}/#person`,
+    name: AUTHOR.name,
+    url: baseUrl,
+  },
+  publisher: {
+    "@type": "Person",
+    "@id": `${baseUrl}/#person`,
+    name: AUTHOR.name,
+    url: baseUrl,
+  },
+};
 ---
 
 <BaseLayout
-  title={title}
+  title={`${title} — ${AUTHOR.name} (${AUTHOR.handle})`}
   description={description}
+  ogType="article"
+  pubDate={pubDate}
+  updatedDate={updatedDate ?? pubDate}
+  tags={tags}
+  imageAlt={title}
+  jsonLd={articleJsonLd}
   breadcrumb={[
     { label: "writing", href: "/logs" },
     { label: title.toLowerCase() },

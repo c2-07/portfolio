@@ -23,6 +23,7 @@ export const GET: APIRoute = async ({ url }) => {
         headers: {
           "Content-Type": "application/json",
           "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow",
         },
       },
     );
@@ -33,6 +34,7 @@ export const GET: APIRoute = async ({ url }) => {
     headers: {
       "Content-Type": "application/json",
       "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+      "X-Robots-Tag": "noindex, nofollow",
     },
   });
 };

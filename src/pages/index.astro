@@ -14,6 +14,12 @@ import ListeningSection from "../components/sections/ListeningSection.astro";
 import LargeUsernameSection from "../components/sections/LargeUsernameSection.astro";
 import { getGitHubPortfolioData } from "../lib/github";
 import { getSpotifyOverview } from "../lib/spotify";
+import {
+  AUTHOR,
+  buildPersonJsonLd,
+  buildWebSiteJsonLd,
+  getBaseUrl,
+} from "../lib/seo";
 
 // Edge-cache for 60s and serve stale-while-revalidate for 5 minutes so live GitHub data stays fast and fresh
 Astro.response.headers.set(
@@ -26,11 +32,19 @@ const [github, posts, spotifyOverview] = await Promise.all([
   getCollection("blog"),
   getSpotifyOverview(5),
 ]);
+
+const baseUrl = getBaseUrl(Astro.site);
+const homeJsonLd = [
+  buildPersonJsonLd(baseUrl),
+  buildWebSiteJsonLd(baseUrl),
+];
 ---
 
 <BaseLayout
-  title={`${github.profile.name} — Systems & Open Source`}
-  description="Systems programming, networking, and open source."
+  title={`${github.profile.name} (${github.profile.login}) — Systems, Networking & Open Source`}
+  description={AUTHOR.bio}
+  ogType="profile"
+  jsonLd={homeJsonLd}
 >
   <main class="flex flex-1 flex-col gap-16 pb-4 sm:gap-20">
     <HeroSection
